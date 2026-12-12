@@ -5,7 +5,7 @@
 | 平台 | 下载 | 源码 |
 | --- | --- | --- |
 | Mac · Apple 芯片 | [罗技鼠标增强plus+ 安装包](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/logitech-mouse-plus-macos.dmg) | [应用内的 native.py](macos/native.py) |
-| Windows | [两个 Python 脚本](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/mouse-keyboard-tools-windows.zip) · [CMD 命令清单](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/windows-cmd.txt) | [native.py](native.py) · [mxswitch.py](mxswitch.py) |
+| Windows | [native.py](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/native.py) · [mxswitch.py](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/mxswitch.py) · [CMD 命令清单](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/windows-cmd.txt) | [native.py](native.py) · [mxswitch.py](mxswitch.py) |
 
 ## Mac
 
@@ -15,7 +15,7 @@
 
 ## Windows CMD
 
-需要 Python 3.9 或更高版本。解压 ZIP，在同时包含 `native.py` 和 `mxswitch.py` 的文件夹打开 CMD。首次启用并设置当前用户登录自启，运行一次即可。
+需要 Python 3.9 或更高版本。将 `native.py` 和 `mxswitch.py` 下载到同一文件夹，在该文件夹打开 CMD。首次启用并设置当前用户登录自启，运行一次即可。
 
 ```bat
 python native.py auto
