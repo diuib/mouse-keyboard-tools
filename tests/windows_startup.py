@@ -95,14 +95,17 @@ def check_actions():
         buttons.thread.start()
         try:
             assert buttons.ready.wait(3) and buttons.thread.is_alive()
-            for side, short, long in [(1, "back", "previous"), (2, "forward", "next")]:
+            # M590 default layout: front = XBUTTON2, rear = XBUTTON1.
+            front, rear = 2, 1
+            sides = [(front, "forward", "previous"), (rear, "back", "next")]
+            for side, short, long in sides:
                 button(0x20B, side)
                 button(0x20C, side)
                 expect(short)
                 button(0x20B, side)
                 expect(long)
                 button(0x20C, side)
-            for side, short, long in [(2, "forward", "next"), (1, "back", "previous")]:
+            for side, short, long in sides:
                 print("Injected XBUTTON", side, flush=True)
                 button(0x20B, side, injected=True)
                 button(0x20C, side, injected=True)
@@ -112,7 +115,7 @@ def check_actions():
                 button(0x20C, side, injected=True)
             for i in range(3):
                 # Switch right from a window, then back from an empty desktop.
-                for side, foreground, action in [(2, 42, "next"), (1, None, "previous")]:
+                for side, foreground, action in [(rear, 42, "next"), (front, None, "previous")]:
                     focus[0] = foreground
                     button(0x20B, side)
                     expect(action)

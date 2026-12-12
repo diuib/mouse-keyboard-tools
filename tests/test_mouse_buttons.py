@@ -74,7 +74,7 @@ class GesturesTest(unittest.TestCase):
 
     def test_holds_fire_once_before_release(self):
         for key, delay, action in [
-            ("middle", 200, "overview"), ("back", 200, "previous"), ("forward", 200, "next")
+            ("middle", 200, "overview"), ("back", 200, "next"), ("forward", 200, "previous")
         ]:
             with self.subTest(key=key):
                 self.g.reset()
@@ -150,7 +150,7 @@ class WindowsTest(unittest.TestCase):
 
     def test_injected_side_hold_in_both_directions(self):
         self.b.trace = deque()
-        for side, arrow in ((1, 37), (2, 39)):
+        for side, arrow in ((2, 37), (1, 39)):
             self.assertEqual(self.hook(100, 0x20B, side, 1), 1)
             self.fire(299)
             self.dll.SendInput.assert_not_called()
@@ -193,7 +193,7 @@ class WindowsTest(unittest.TestCase):
         for button in (1, 2):
             self.assertEqual(self.hook(20, 0x20B, button), 1)
             self.assertEqual(self.hook(220, 0x20C, button), 1)
-        self.assertEqual(list(self.b.state.actions), [("previous", 12), ("next", 12)])
+        self.assertEqual(list(self.b.state.actions), [("next", 12), ("previous", 12)])
 
     def test_click_at_uptime_wrap(self):
         for t, msg in [(0, 0x207), (40, 0x208), (170, 0x207), (240, 0x208)]:
@@ -228,7 +228,7 @@ class WindowsTest(unittest.TestCase):
             self.fire(now + 530)
             self.assertEqual(self.dll.SendInput.call_count, step + 1)
             _, buf, _ = self.dll.SendInput.call_args.args
-            arrow = 37 if side == 1 else 39
+            arrow = 37 if side == 2 else 39
             self.assertEqual([p.data.key.vk for p in buf], [91, 17, arrow, arrow, 17, 91])
             self.assertEqual([p.data.key.flags for p in buf], [1, 0, 1, 3, 2, 3])
 
