@@ -21,7 +21,8 @@ IDLE_SECONDS = 8
 
 
 def say(text):
-    print(text, flush=True)
+    if sys.stdout is not None:
+        print(text, flush=True)
 
 
 def prepare():
@@ -127,7 +128,7 @@ def move_mouse(dest, preview=False):
         return False
     for delay in (0, 0.18):
         if delay:
-            time.sleep(delay)
+            pause(delay)
         with connected(M590) as (mouse, hosts):
             if not mouse:
                 continue
@@ -138,6 +139,7 @@ def move_mouse(dest, preview=False):
                 say(f"预览：鼠标会切到 {dest}。")
                 return False
             # The only host change command in this application goes to the mouse.
+            pause()
             mx.set_host(*mouse, dest - 1)
             say(f"已发送 M590 → {dest}。")
             return True
@@ -169,10 +171,18 @@ def idle_meter():
 @contextmanager
 def windows_arrival():
     # HID arrival only. No message window and no keyboard hooks.
-    import threading
     from ctypes import wintypes as w
 
-    changed = threading.Event()
+    kernel = mx.kernel32
+    kernel.SetEvent.argtypes = [w.HANDLE]
+    kernel.SetEvent.restype = w.BOOL
+    kernel.WaitForMultipleObjects.argtypes = [
+        w.DWORD,
+        ct.POINTER(w.HANDLE),
+        w.BOOL,
+        w.DWORD,
+    ]
+    kernel.WaitForMultipleObjects.restype = w.DWORD
     api = ct.WinDLL("cfgmgr32")
     handler_type = ct.WINFUNCTYPE(
         w.DWORD, ct.c_void_p, ct.c_void_p, w.DWORD, ct.c_void_p, w.DWORD
@@ -181,7 +191,7 @@ def windows_arrival():
     @handler_type
     def on_device(handle, context, action, data, length):
         if action == 0:
-            changed.set()
+            kernel.SetEvent(changed)
         return 0
 
     # CM_NOTIFY_FILTER holds a union large enough for WCHAR[MAX_DEVICE_ID_LEN].
@@ -205,21 +215,31 @@ def windows_arrival():
     spec.size = ct.sizeof(spec)
     mx.hid_dll.HidD_GetHidGuid(ct.byref(spec.u.guid))
     handle = ct.c_void_p()
+    changed = kernel.CreateEventW(None, False, False, None)
+    if not changed:
+        raise ct.WinError(ct.get_last_error())
+    handles = (w.HANDLE * 2)(_stop_handle, changed)
     if (
         api.CM_Register_Notification(ct.byref(spec), None, on_device, ct.byref(handle))
         != 0
     ):
+        kernel.CloseHandle(changed)
         raise OSError("无法订阅 Windows 设备连接通知")
 
     def wait():
-        if changed.wait(12):
-            changed.clear()
-            time.sleep(0.12)
+        result = kernel.WaitForMultipleObjects(2, handles, False, 12000)
+        if result == 0:
+            raise StopRequested
+        if result == 1:
+            pause(0.12)
+        elif result != 258:
+            raise ct.WinError(ct.get_last_error())
 
     try:
         yield wait
     finally:
         api.CM_Unregister_Notification(handle)
+        kernel.CloseHandle(changed)
 
 
 @contextmanager
@@ -305,6 +325,7 @@ def watch(dev, change, keys, preview, idle, period, stats):
         timeout = max(1, math.ceil((due - time.monotonic()) * 1000))
         before = time.monotonic()
         frame = dev.read(timeout)
+        pause()
         if not frame:
             # mxswitch's Windows driver returns empty bytes for both device
             # removal and timeouts. A disconnected handle returns immediately.
@@ -312,7 +333,7 @@ def watch(dev, change, keys, preview, idle, period, stats):
                 errors += 1
                 if errors >= 2:
                     raise OSError("K855 已离线")
-                time.sleep(0.08)
+                pause(0.08)
             else:
                 errors = 0
             continue
@@ -347,6 +368,115 @@ def session(preview, idle, period):
                 )
 
 
+# The Windows worker owns the named event. No PID files or process-name matching.
+STOP_NAME = r"Local\K855_M590_Native.Stop"
+_stop_handle = None
+
+
+class StopRequested(Exception):
+    pass
+
+
+def pause(seconds=0):
+    """Wait interruptibly without polling or generating extra HID traffic."""
+    if _stop_handle is None:
+        if seconds:
+            time.sleep(seconds)
+        return
+    result = mx.kernel32.WaitForSingleObject(_stop_handle, round(seconds * 1000))
+    if result == 0:
+        raise StopRequested
+    if result != 258:  # WAIT_TIMEOUT
+        raise ct.WinError(ct.get_last_error())
+
+
+def windows_state(stop=False):
+    from ctypes import wintypes as w
+
+    api = mx.kernel32
+    api.OpenEventW.argtypes = [w.DWORD, w.BOOL, w.LPCWSTR]
+    api.OpenEventW.restype = w.HANDLE
+    api.SetEvent.argtypes = [w.HANDLE]
+    api.SetEvent.restype = w.BOOL
+    # SYNCHRONIZE, plus EVENT_MODIFY_STATE only when asking to stop.
+    handle = api.OpenEventW(0x100000 | (2 if stop else 0), False, STOP_NAME)
+    if not handle:
+        error = ct.get_last_error()
+        if error == 2:
+            return "未运行"
+        raise ct.WinError(error)
+    try:
+        if stop and not api.SetEvent(handle):
+            raise ct.WinError(ct.get_last_error())
+        state = api.WaitForSingleObject(handle, 0)
+        if state not in (0, 258):
+            raise ct.WinError(ct.get_last_error())
+        return "正在退出" if state == 0 else "运行中"
+    finally:
+        api.CloseHandle(handle)
+
+
+def windows_command(action, options):
+    import os
+    import subprocess
+
+    state = windows_state(stop=action == "stop")
+    if action == "status" or (action == "stop" and state == "未运行"):
+        say(state)
+        return
+    if action == "stop":
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            time.sleep(0.1)
+            if windows_state() == "未运行":
+                say("已停止。")
+                return
+        raise SystemExit("已请求退出，请稍后用 python native.py status 确认。")
+    if state != "未运行":
+        say(state)
+        return
+    child = subprocess.Popen(
+        [
+            sys.executable,
+            "-B",
+            "-X",
+            "utf8",
+            os.path.abspath(__file__),
+            "--foreground",
+            *options,
+        ],
+        creationflags=subprocess.CREATE_NO_WINDOW,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        if windows_state() == "运行中":
+            say("已在后台运行。退出命令：python native.py stop")
+            return
+        if child.poll() is not None:
+            raise SystemExit(
+                "后台启动失败。请先关闭旧版，再用 python native.py --foreground 查看原因。"
+            )
+        time.sleep(0.05)
+    raise SystemExit("尚未确认启动，请用 python native.py status 查看状态。")
+
+
+@contextmanager
+def windows_control():
+    global _stop_handle
+    handle = mx.kernel32.CreateEventW(None, True, False, STOP_NAME)
+    if not handle:
+        raise ct.WinError(ct.get_last_error())
+    _stop_handle = handle
+    try:
+        yield
+    finally:
+        _stop_handle = None
+        mx.kernel32.CloseHandle(handle)
+
+
 def claim():
     if MAC:
         import fcntl
@@ -366,6 +496,23 @@ def claim():
 
 
 def main():
+    args = sys.argv[1:]
+    if sys.platform == "win32":
+        if sys.stdout is not None:
+            sys.stdout.reconfigure(errors="replace")
+        if args in (["status"], ["stop"]):
+            return windows_command(args[0], [])
+        if args[:1] == ["start"]:
+            args = args[1:]
+        if any(
+            a not in ("--foreground", "--steady", "--preview", "--one") for a in args
+        ):
+            raise SystemExit(
+                "用法: python native.py [start|stop|status|--foreground|--steady]"
+            )
+        # Preview and one-shot diagnostics stay attached to their console.
+        if not any(a in args for a in ("--foreground", "--preview", "--one")):
+            return windows_command("start", args)
     prepare()
     _lock = claim()
 
@@ -386,16 +533,19 @@ def main():
     backoff = 1
     try:
         with ExitStack() as stack:
+            if not MAC:
+                stack.enter_context(windows_control())
             try:
                 wait = stack.enter_context(mac_arrival() if MAC else windows_arrival())
             except (AttributeError, OSError):
                 say("系统设备通知不可用，改为低频检查本机设备列表。")
 
                 def wait():
-                    time.sleep(2)
+                    pause(2)
 
             while True:
                 try:
+                    pause()
                     while not interfaces(K855):
                         backoff = 1
                         wait()
@@ -405,14 +555,14 @@ def main():
                     say("等待 K855 返回 …")
                     backoff = 1
                     last = None
-                    time.sleep(0.6)
+                    pause(0.6)
                 except OSError as exc:
                     if str(exc) != last:
                         say(f"{exc}，等待重连。")
                         last = str(exc)
-                    time.sleep(backoff)
+                    pause(backoff)
                     backoff = min(15, backoff * 2)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, StopRequested):
         say("已停止原生联动。")
 
 

@@ -8,9 +8,17 @@
 
 **Windows**（Python 3.9+）
 
-```bat
-python native.py
-```
+升级时先在旧窗口按 Ctrl+C 退出，再替换 `native.py`。在脚本目录按需运行以下命令。
+
+| 操作 | 命令 |
+| --- | --- |
+| 后台启动 | `python native.py` |
+| 查看状态 | `python native.py status` |
+| 停止联动 | `python native.py stop` |
+
+启动后可以关闭 CMD，任务栏和系统托盘都没有图标。重复启动只运行一份。停止可能需要几秒。
+
+如果连启动时也不想看到窗口，按 Win+R，输入 `pythonw "D:\mouseplus\native.py"`。退出时输入 `pythonw "D:\mouseplus\native.py" stop`。请换成实际路径。排查问题可先停止联动，再运行 `python native.py --foreground`。
 
 **Mac**（仅首次需要安装 hidapi）
 
@@ -19,6 +27,8 @@ python3 -m pip install hidapi==0.15.0
 python3 native.py
 ```
 
-保持两个终端运行。当前电脑显示 `READY` 后即可切换，另一台显示等待。按 Ctrl+C 退出。长时间空闲后若鼠标未跟随，可短按鼠标实体键同步。
+Mac 端保持终端运行，按 Ctrl+C 退出。
+
+长时间空闲后若鼠标未跟随，可短按鼠标实体键同步。
 
 [上游 mxswitch](https://github.com/marcocosta97/mxswitch) 的 MIT 许可已保留在 `mxswitch.py` 内。
