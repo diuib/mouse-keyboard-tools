@@ -68,13 +68,16 @@ class GesturesTest(unittest.TestCase):
         self.assertEqual(list(self.g.actions), [("drag", 10), ("release_drag", 10)])
 
     def test_holds_fire_once_before_release(self):
-        for key, action in [("middle", "overview"), ("back", "previous"), ("forward", "next")]:
+        for key, delay, action in [
+            ("middle", 400, "overview"), ("back", 200, "next"), ("forward", 200, "previous")
+        ]:
             with self.subTest(key=key):
                 self.g.reset()
                 self.g.button(key, True, 0, 10, (0, 0))
-                self.g.expire(399)
+                self.assertEqual(self.g.deadline(), delay)
+                self.g.expire(delay - 1)
                 self.assertFalse(self.g.actions)
-                self.g.expire(400)
+                self.g.expire(delay)
                 self.assertEqual(list(self.g.actions), [(action, 10)])
                 self.g.expire(3000)
                 self.g.button(key, False, 4000, 10, (0, 0))
@@ -82,8 +85,8 @@ class GesturesTest(unittest.TestCase):
                 self.assertIsNone(self.g.deadline())
 
     def test_short_sides(self):
-        self.press(0, 85, "back")
-        self.press(90, 489, "forward")
+        self.press(0, 199, "back")
+        self.press(300, 499, "forward")
         self.assertEqual(self.results(), ["back", "forward"])
 
     def test_two_double_clicks(self):
@@ -142,9 +145,12 @@ class WindowsTest(unittest.TestCase):
 
     def test_injected_side_hold_in_both_directions(self):
         self.b.trace = deque()
-        for side, arrow in ((1, 37), (2, 39)):
+        for side, arrow in ((1, 39), (2, 37)):
             self.assertEqual(self.hook(100, 0x20B, side, 1), 1)
-            self.fire(500)
+            self.fire(299)
+            self.dll.SendInput.assert_not_called()
+            self.fire(300)
+            self.dll.SendInput.assert_called_once()
             self.assertEqual(self.hook(1100, 0x20C, side, 1), 1)
             self.fire(1100)
             self.dll.SendInput.assert_called_once()
@@ -155,7 +161,7 @@ class WindowsTest(unittest.TestCase):
 
     def test_injected_short_click_replayed_once(self):
         self.b.trace = deque()
-        for side, duration in ((1, 0), (2, 20)):
+        for side, duration in ((1, 0), (2, 20), (1, 199), (2, 199)):
             self.assertEqual(self.hook(100, 0x20B, side, 1), 1)
             self.assertEqual(self.hook(100 + duration, 0x20C, side, 1), 1)
             self.fire(100 + duration)
@@ -165,7 +171,7 @@ class WindowsTest(unittest.TestCase):
             for msg, item in zip((0x20B, 0x20C), batch):
                 mouse = item.data.mouse
                 self.assertEqual((mouse.data, mouse.extra), (side, mb.EXTRA_TAG))
-                self.assertEqual(self.hook(150, msg, side, 1, extra=mouse.extra), 0)
+                self.assertEqual(self.hook(100 + duration, msg, side, 1, extra=mouse.extra), 0)
             self.fire(700)
             self.dll.SendInput.assert_called_once()
             self.dll.SendInput.reset_mock()
@@ -181,8 +187,8 @@ class WindowsTest(unittest.TestCase):
     def test_hold_without_motion(self):
         for button in (1, 2):
             self.assertEqual(self.hook(20, 0x20B, button), 1)
-            self.assertEqual(self.hook(421, 0x20C, button), 1)
-        self.assertEqual(list(self.b.state.actions), [("previous", 12), ("next", 12)])
+            self.assertEqual(self.hook(220, 0x20C, button), 1)
+        self.assertEqual(list(self.b.state.actions), [("next", 12), ("previous", 12)])
 
     def test_click_at_uptime_wrap(self):
         for t, msg in [(0, 0x207), (40, 0x208), (170, 0x207), (240, 0x208)]:
@@ -212,12 +218,12 @@ class WindowsTest(unittest.TestCase):
             self.dll.GetForegroundWindow.return_value = start
             self.hook(now, 0x20B, side)
             self.dll.GetForegroundWindow.return_value = end
-            self.fire(now + 400)
+            self.fire(now + 200)
             self.hook(now + 520, 0x20C, side)
             self.fire(now + 530)
             self.assertEqual(self.dll.SendInput.call_count, step + 1)
             _, buf, _ = self.dll.SendInput.call_args.args
-            arrow = 37 if side == 1 else 39
+            arrow = 39 if side == 1 else 37
             self.assertEqual([p.data.key.vk for p in buf], [91, 17, arrow, arrow, 17, 91])
             self.assertEqual([p.data.key.flags for p in buf], [1, 0, 1, 3, 2, 3])
 

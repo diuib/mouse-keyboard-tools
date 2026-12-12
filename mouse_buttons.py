@@ -7,7 +7,8 @@ from collections import deque
 from contextlib import contextmanager
 from ctypes import wintypes as w
 
-HOLD_MS = 400
+SIDE_HOLD_MS = 200
+MIDDLE_HOLD_MS = 400
 DOUBLE_MS = 300
 SLOP_PX = 6
 READY_NAME = r"Local\K855_M590_Native.Buttons"
@@ -16,7 +17,8 @@ SIDES = {"back": "后退", "forward": "前进"}
 DESKTOP = {"previous": "Win+Ctrl+左", "next": "Win+Ctrl+右"}
 EXTRA_TAG = 0x4D353930  # never process our own replays
 
-LONG = {"back": "previous", "forward": "next", "middle": "overview"}
+HOLD_MS = {"back": SIDE_HOLD_MS, "forward": SIDE_HOLD_MS, "middle": MIDDLE_HOLD_MS}
+LONG = {"back": "next", "forward": "previous", "middle": "overview"}
 KEYS = {
     "previous": (0x5B, 0x11, 0x25),  # Win + Ctrl + Left
     "next": (0x5B, 0x11, 0x27),
@@ -42,7 +44,7 @@ class Gestures:
         self.actions = deque()
 
     def deadline(self):
-        times = [p[0] + HOLD_MS for p in self.down.values() if p]
+        times = [p[0] + HOLD_MS[key] for key, p in self.down.items() if p]
         if self.pending:
             times.append(self.pending[0] + DOUBLE_MS)
         return min(times, default=None)
@@ -54,9 +56,9 @@ class Gestures:
             else:
                 self.pending = None  # e.g. resume from sleep
         for button, press in self.down.items():
-            if press and now >= press[0] + HOLD_MS:
+            if press and now >= press[0] + HOLD_MS[button]:
                 self.down[button] = None  # consume the eventual release
-                if now - press[0] < HOLD_MS + 500:
+                if now - press[0] < HOLD_MS[button] + 500:
                     self.actions.append((LONG[button], press[1]))
 
     def single(self):
@@ -270,7 +272,7 @@ class Buttons:
             old = state.down[key]
             # A completed hold has no pending timer. A fresh physical side DOWN
             # starts a new gesture even if the old UP was lost in a desktop change.
-            if key == "middle" or (old and when - old[0] < HOLD_MS + 500):
+            if key == "middle" or (old and when - old[0] < HOLD_MS[key] + 500):
                 return True
             del state.down[key]
         if pressed and self.modified():
@@ -333,7 +335,7 @@ class Buttons:
             # Separate from the process stop event. Status follows the hook thread.
             marker = self.create_event(None, True, False, READY_NAME)
             self.ready.set()
-            self.log("鼠标增强已启用。Windows 1.7.3 · 中键双击关闭，长按任务视图。")
+            self.log("鼠标增强已启用。Windows 1.7.4 · 中键双击关闭，长按任务视图。")
             handles = (w.HANDLE * 2)(self.stop, self.cancel)
             msg = Message()
             while not self.closing:
