@@ -6,7 +6,7 @@ import math
 import signal
 import sys
 import time
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 
 try:
     import mxswitch as mx
@@ -360,7 +360,8 @@ def session(preview, idle, period, buttons=None):
         dev, _, report, change = args
         if report != mx.LONG:
             raise OSError("K855 缺少长报文接口")
-        with listen_keys(dev) as keys:
+        marker = windows_keyboard_ready() if sys.platform == "win32" else nullcontext()
+        with listen_keys(dev) as keys, marker:
             say(f"READY  K855 在 {LOCAL}。原生键① Windows、② Mac、③手机。Ctrl+C 退出。")
             stats = [0]
             started = time.monotonic()
@@ -374,7 +375,20 @@ def session(preview, idle, period, buttons=None):
 
 # The Windows worker owns the named event. No PID files or process-name matching.
 STOP_NAME = r"Local\K855_M590_Native.Stop"
+KEYBOARD_NAME = r"Local\K855_M590_Native.Keyboard"
+BUTTONS_NAME = r"Local\K855_M590_Native.Buttons"
 _stop_handle = None
+
+
+@contextmanager
+def windows_keyboard_ready():
+    # Present only while the K855 session has successfully subscribed to its keys.
+    handle = mx.kernel32.CreateEventW(None, True, False, KEYBOARD_NAME)
+    try:
+        yield
+    finally:
+        if handle:
+            mx.kernel32.CloseHandle(handle)
 
 
 class StopRequested(Exception):
@@ -394,7 +408,7 @@ def pause(seconds=0):
         raise ct.WinError(ct.get_last_error())
 
 
-def windows_state(stop=False):
+def windows_state(stop=False, *, name=STOP_NAME):
     from ctypes import wintypes as w
 
     api = mx.kernel32
@@ -403,7 +417,7 @@ def windows_state(stop=False):
     api.SetEvent.argtypes = [w.HANDLE]
     api.SetEvent.restype = w.BOOL
     # SYNCHRONIZE, plus EVENT_MODIFY_STATE only when asking to stop.
-    handle = api.OpenEventW(0x100000 | (2 if stop else 0), False, STOP_NAME)
+    handle = api.OpenEventW(0x100000 | (2 if stop else 0), False, name)
     if not handle:
         error = ct.get_last_error()
         if error == 2:
@@ -466,6 +480,12 @@ def windows_command(action, options):
 
     state = windows_state(stop=action == "stop")
     if action == "status" or (action == "stop" and state == "未运行"):
+        if action == "status" and state == "运行中":
+            if windows_state(name=BUTTONS_NAME) == "运行中":
+                say("鼠标增强已启用。")
+            else:
+                say("未检测到鼠标增强。请确认新版脚本已放在同一目录，停止旧进程后再启动。")
+            say("K855 监听就绪。" if windows_state(name=KEYBOARD_NAME) == "运行中" else "等待 K855 连接或就绪。")
         say(state)
         return
     if action == "stop":
@@ -515,7 +535,7 @@ def windows_control():
         raise ct.WinError(ct.get_last_error())
     _stop_handle = handle
     try:
-        yield
+        yield handle
     finally:
         _stop_handle = None
         mx.kernel32.CloseHandle(handle)
@@ -588,7 +608,7 @@ def main():
             buttons = None
             if not MAC:
                 stop = stack.enter_context(windows_control())
-                if stop and not preview and "--one" not in args:
+                if not preview and "--one" not in args:
                     try:
                         import mouse_buttons
 

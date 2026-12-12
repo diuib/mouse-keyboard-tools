@@ -236,12 +236,14 @@ class WindowsTest(unittest.TestCase):
             self.assertEqual(move.called, channel == 2)
 
     def test_buttons_start_before_keyboard(self):
+        self.dll.CreateEventW.return_value = 21
+        self.dll.WaitForSingleObject.return_value = 258
         with (
             patch.object(native, "prepare"),
             patch.object(native, "claim"),
             patch.object(native, "idle_meter"),
             patch.object(native, "MAC", False),
-            patch.object(native, "windows_control", return_value=nullcontext(21)),
+            patch.object(native.mx, "kernel32", self.dll, create=True),
             patch.object(native, "windows_arrival", return_value=nullcontext()),
             patch.object(native, "interfaces", side_effect=native.StopRequested),
             patch.object(native.signal, "signal"),
@@ -251,6 +253,7 @@ class WindowsTest(unittest.TestCase):
         ):
             native.main()
             start.assert_called_once_with(native.say, 21)
+            self.dll.CloseHandle.assert_called_once_with(21)
 
 
 if __name__ == "__main__":

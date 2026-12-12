@@ -9,6 +9,7 @@ from ctypes import wintypes as w
 HOLD_MS = 400
 DOUBLE_MS = 300
 SLOP_PX = 6
+READY_NAME = r"Local\K855_M590_Native.Buttons"
 
 LONG = {"back": "previous", "forward": "next", "middle": "overview"}
 KEYS = {
@@ -206,9 +207,8 @@ class Buttons:
         self.clock = bind(kernel, "GetTickCount64", ct.c_uint64)
         self.signal = bind(kernel, "SetEvent", w.BOOL, handle)
         self.release = bind(kernel, "CloseHandle", w.BOOL, handle)
-        self.cancel = bind(kernel, "CreateEventW", handle, handle, w.BOOL, w.BOOL, w.LPCWSTR)(
-            None, False, False, None
-        )
+        self.create_event = bind(kernel, "CreateEventW", handle, handle, w.BOOL, w.BOOL, w.LPCWSTR)
+        self.cancel = self.create_event(None, False, False, None)
         if not self.cancel:
             raise ct.WinError(ct.get_last_error())
 
@@ -282,11 +282,13 @@ class Buttons:
             self.log("Windows 未完整发送按键，请检查前台程序权限。")
 
     def run(self):
-        hook = None
+        hook = marker = None
         try:
             hook = self.install(14, self.callback, self.module, 0)  # WH_MOUSE_LL
             if not hook:
                 raise ct.WinError(ct.get_last_error())
+            # Separate from the process stop event. Status follows the hook thread.
+            marker = self.create_event(None, True, False, READY_NAME)
             self.ready.set()
             self.log("鼠标增强已启用。中键双击关闭，长按任务视图。")
             handles = (w.HANDLE * 2)(self.stop, self.cancel)
@@ -313,6 +315,8 @@ class Buttons:
         except (OSError, ct.ArgumentError, ValueError) as exc:
             self.log(f"鼠标增强不可用，键鼠联动继续运行。{exc}")
         finally:
+            if marker:
+                self.release(marker)
             if hook:
                 self.remove(hook)
             self.ready.set()
