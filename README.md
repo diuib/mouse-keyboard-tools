@@ -35,6 +35,8 @@ python native.py auto
 
 ## 版本说明
 
-Mac 应用内的 [native.py](macos/native.py) 包含监听就绪状态和空闲后唤醒逻辑，使用 macOS 文件锁。Windows 请使用根目录的 [native.py](native.py)，两端共用 [mxswitch.py](mxswitch.py)。空闲 8 秒后暂停主动查询。长时间空闲后若鼠标未跟随，可短按鼠标实体键同步。
+Mac 版 1.6 与 Windows 使用相同的默认保活策略。使用中每 5 秒查询一次键盘，空闲 8 秒后暂停主动查询，恢复操作时不额外加速。收到原生切换通知时立即处理，无需等待下次查询。
+
+Mac 应用内的 [native.py](macos/native.py) 使用 macOS 文件锁显示监听就绪状态。Windows 请使用根目录的 [native.py](native.py)，两端共用 [mxswitch.py](mxswitch.py)。长时间空闲后若鼠标未跟随，可短按鼠标实体键同步。
 
 [上游 mxswitch](https://github.com/marcocosta97/mxswitch) 的 MIT 许可已保留在 `mxswitch.py` 内。

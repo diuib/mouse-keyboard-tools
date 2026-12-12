@@ -16,7 +16,7 @@ except ImportError:
 MAC = sys.platform == "darwin"
 LOCAL = 2 if MAC else 1
 K855, M590 = 0xB372, 0xB01B
-ACTIVE_PERIOD = 0.8
+ACTIVE_PERIOD = 5.0
 IDLE_SECONDS = 8
 
 
@@ -307,10 +307,7 @@ def mac_arrival():
 
 def watch(dev, change, keys, preview, idle, period, stats):
     """Read unsolicited switch notifications even when idle. No catch-up bursts."""
-    # The keyboard may have gone to sleep while the host was idle.
-    sleeping = idle() >= IDLE_SECONDS
-    due = time.monotonic() + (0.5 if sleeping else period)
-    warm_until = 0.0
+    due = time.monotonic() + period
     errors = 0
     token = 8
     while True:
@@ -318,16 +315,12 @@ def watch(dev, change, keys, preview, idle, period, stats):
         if now >= due:
             if idle() >= IDLE_SECONDS:
                 # A local timeout only. No writes to the keyboard while idle.
-                due = now + 0.5
-                sleeping = True
+                due = now + 1.0
             else:
-                if sleeping:
-                    sleeping = False
-                    warm_until = now + 1.5
                 dev.write(mx.build_frame(mx.LONG, 255, change, 0, b"", token))
                 token = 8 + ((token + 1) % 8)
                 stats[0] += 1
-                due = now + (0.25 if now < warm_until else period)
+                due = now + period
         # Block in the OS. Only inspect HID++ events, no general keyboard hooks.
         timeout = max(1, math.ceil((due - time.monotonic()) * 1000))
         before = time.monotonic()
