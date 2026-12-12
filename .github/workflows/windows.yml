@@ -2,7 +2,7 @@ name: Windows startup and mouse controls
 on:
   workflow_dispatch:
   push:
-    branches: [main, fix/windows-startup-171]
+    branches: [main, 'fix/windows-*']
     paths:
       - '*.py'
       - 'tests/**'

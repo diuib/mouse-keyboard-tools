@@ -42,12 +42,36 @@ def check_actions():
 
     with native.windows_control() as stop:
         buttons = mb.Buttons(print, stop)
-        # No key presses go to the runner desktop. Keep the real Win32 waits and timer.
-        buttons.foreground = lambda: 42
+        # Keep dispatch and the real Windows message pump. Capture only the final
+        # INPUT array, so the runner never sends a shortcut to another application.
+        focus = [42]
+        buttons.foreground = lambda: focus[0]
         buttons.modified = lambda: False
-        buttons.dispatch = lambda action, hwnd: (
-            actions.put(action) if action != "release_drag" else None
-        )
+        buttons.position = lambda point: True
+        buttons.window_at = lambda point: 42
+        buttons.ancestor = lambda hwnd, mode: 42
+
+        def capture(n, batch, size):
+            assert n == len(batch) and size == ct.sizeof(mb.Input)
+            if batch[0].kind == 1:
+                fields = [(p.data.key.vk, p.data.key.flags) for p in batch]
+                if n == 6:
+                    assert [flags for _, flags in fields] == [1, 0, 1, 3, 2, 3]
+                keys = tuple(vk for vk, _ in fields)
+                actions.put(
+                    {
+                        (91, 17, 37, 37, 17, 91): "previous",
+                        (91, 17, 39, 39, 17, 91): "next",
+                        (17, 87, 87, 17): "close",
+                        (91, 9, 9, 91): "overview",
+                    }[keys]
+                )
+            else:
+                assert n == 2
+                actions.put({0: "middle", 1: "back", 2: "forward"}[batch[0].data.mouse.data])
+            return n
+
+        buttons.send = capture
         peek = buttons.peek
 
         def receive(ptr, *args):
@@ -77,6 +101,15 @@ def check_actions():
                 button(0x20B, side)
                 expect(long)
                 button(0x20C, side)
+            for i in range(3):
+                # Switch right from a window, then back from an empty desktop.
+                for side, foreground, action in [(2, 42, "next"), (1, None, "previous")]:
+                    focus[0] = foreground
+                    button(0x20B, side)
+                    expect(action)
+                    if i != 0:  # omit the first release for each side
+                        button(0x20C, side)
+            focus[0] = 42
             for _ in range(2):
                 button(0x207)
                 button(0x208)

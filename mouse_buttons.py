@@ -1,6 +1,7 @@
 """Windows mouse buttons. No HID access, keyboard hook, or idle timer."""
 
 import ctypes as ct
+import sys
 import threading
 from collections import deque
 from contextlib import contextmanager
@@ -10,6 +11,10 @@ HOLD_MS = 400
 DOUBLE_MS = 300
 SLOP_PX = 6
 READY_NAME = r"Local\K855_M590_Native.Buttons"
+
+SIDES = {"back": "后退", "forward": "前进"}
+DESKTOP = {"previous": "Win+Ctrl+左", "next": "Win+Ctrl+右"}
+EXTRA_TAG = 0x4D353930  # mark our own replays for the foreground diagnostics
 
 LONG = {"back": "previous", "forward": "next", "middle": "overview"}
 KEYS = {
@@ -154,9 +159,9 @@ def packets(action):
     else:
         data = {"middle": 0, "drag": 0, "back": 1, "forward": 2}[action]
         down, up = (0x80, 0x100) if data else (0x20, 0x40)
-        yield Input(0, Payload(mouse=MouseInput(data=data, flags=down)))
+        yield Input(0, Payload(mouse=MouseInput(data=data, flags=down, extra=EXTRA_TAG)))
         if action != "drag":
-            yield Input(0, Payload(mouse=MouseInput(data=data, flags=up)))
+            yield Input(0, Payload(mouse=MouseInput(data=data, flags=up, extra=EXTRA_TAG)))
 
 
 def bind(dll, name, result, *args):
@@ -169,6 +174,8 @@ class Buttons:
     def __init__(self, log, stop):
         self.log = log
         self.state = Gestures()
+        # Never write to a console from the hook. The background worker has no trace.
+        self.trace = deque(maxlen=32) if sys.stdout and sys.stdout.isatty() else None
         self.stop = stop
         self.ready = threading.Event()
         self.closing = False
@@ -234,6 +241,8 @@ class Buttons:
             return False
         event = MouseHook.from_address(address)
         if event.flags & 1:  # never reinterpret SendInput
+            if self.trace is not None and msg == 0x20B and event.extra != EXTRA_TAG:
+                self.trace.append("收到其他软件模拟的侧键，已放行。请检查是否有其他改键程序。")
             return False
         point = (event.pt.x, event.pt.y)
         if msg == 0x200:
@@ -243,18 +252,28 @@ class Buttons:
         pressed = msg in (0x207, 0x20B)
         if not key or (not pressed and key not in state.down):
             return False
-        if pressed and key in state.down:
-            return True
-        if pressed and self.modified():
-            state.pending = None
-            return False
         now = self.clock()
         age = (now - event.time) & 0xFFFFFFFF
         if 500 < age < 0x80000000:
             state.reset()
             state.actions.append(("release_drag", None))
             return False
-        state.button(key, pressed, now - age if age <= 500 else now, self.foreground(), point)
+        when = now - age if age <= 500 else now
+        if pressed and key in state.down:
+            old = state.down[key]
+            # A completed hold has no pending timer. A fresh physical side DOWN
+            # starts a new gesture even if the old UP was lost in a desktop change.
+            if key == "middle" or (old and when - old[0] < HOLD_MS + 500):
+                return True
+            del state.down[key]
+        if pressed and self.modified():
+            state.pending = None
+            if self.trace is not None and key in SIDES:
+                self.trace.append(f"{SIDES[key]}侧键按下时有修饰键，已放行。")
+            return False
+        if self.trace is not None and key in SIDES:
+            self.trace.append(f"{SIDES[key]}侧键{'按下' if pressed else '松开'} · {when} ms")
+        state.button(key, pressed, when, self.foreground(), point)
         return True
 
     def dispatch(self, action, hwnd):
@@ -262,6 +281,12 @@ class Buttons:
             if not self.dragging:
                 return
             self.dragging = False
+        elif action in DESKTOP:
+            # A virtual desktop belongs to the session, not the focused window.
+            if self.modified():
+                if self.trace is not None:
+                    self.log(f"{DESKTOP[action]} 未发送，检测到其他修饰键。")
+                return
         elif not hwnd or self.foreground() != hwnd or self.modified():
             return
         if action == "close":
@@ -271,6 +296,10 @@ class Buttons:
         items = list(packets(action))
         batch = (Input * len(items))(*items)
         sent = self.send(len(items), batch, ct.sizeof(Input))
+        if self.trace is not None and action in DESKTOP:
+            self.log(
+                f"侧键长按 · {DESKTOP[action]} · Windows 接收 {sent}/{len(items)} 个按键事件。"
+            )
         if action == "drag":
             self.dragging = bool(sent)
         if sent != len(items):
@@ -290,7 +319,7 @@ class Buttons:
             # Separate from the process stop event. Status follows the hook thread.
             marker = self.create_event(None, True, False, READY_NAME)
             self.ready.set()
-            self.log("鼠标增强已启用。中键双击关闭，长按任务视图。")
+            self.log("鼠标增强已启用。Windows 1.7.2 · 中键双击关闭，长按任务视图。")
             handles = (w.HANDLE * 2)(self.stop, self.cancel)
             msg = Message()
             while not self.closing:
@@ -310,6 +339,8 @@ class Buttons:
                     if msg.message == 0x12:  # WM_QUIT
                         return
                 self.state.expire(self.clock())
+                while self.trace:
+                    self.log(self.trace.popleft())
                 while self.state.actions and not self.closing:
                     self.dispatch(*self.state.actions.popleft())
         except (OSError, ct.ArgumentError, ValueError) as exc:

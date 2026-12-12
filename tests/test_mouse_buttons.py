@@ -160,6 +160,60 @@ class WindowsTest(unittest.TestCase):
         self.b.dispatch("close", 11)
         self.dll.SendInput.assert_not_called()
 
+    def fire(self, t):
+        self.b.state.expire(t)
+        while self.b.state.actions:
+            self.b.dispatch(*self.b.state.actions.popleft())
+
+    def test_desktop_switches_across_empty_and_changing_foregrounds(self):
+        for step, (side, start, end) in enumerate(
+            [(2, 12, 12), (1, None, None), (2, None, 15), (1, 15, 18), (2, 18, None), (1, 12, 12)]
+        ):
+            now = step * 900
+            self.dll.GetForegroundWindow.return_value = start
+            self.hook(now, 0x20B, side)
+            self.dll.GetForegroundWindow.return_value = end
+            self.fire(now + 400)
+            self.hook(now + 520, 0x20C, side)
+            self.fire(now + 530)
+            self.assertEqual(self.dll.SendInput.call_count, step + 1)
+            _, buf, _ = self.dll.SendInput.call_args.args
+            arrow = 37 if side == 1 else 39
+            self.assertEqual([p.data.key.vk for p in buf], [91, 17, arrow, arrow, 17, 91])
+            self.assertEqual([p.data.key.flags for p in buf], [1, 0, 1, 3, 2, 3])
+
+    def test_lost_release_does_not_swallow_next_hold(self):
+        for side in (1, 2):
+            self.hook(0, 0x20B, side)
+            self.fire(400)
+            # First UP was lost when the desktop changed.
+            self.hook(1000, 0x20B, side)
+            self.fire(1400)
+            self.hook(1460, 0x20C, side)
+            self.fire(1460)
+            self.assertEqual(self.dll.SendInput.call_count, 2)
+            self.dll.SendInput.reset_mock()
+
+    def test_duplicate_down_and_modifier_do_not_trigger_extra_desktop(self):
+        self.hook(10, 0x20B, 1)
+        self.hook(25, 0x20B, 1)
+        self.fire(410)
+        self.fire(550)
+        self.assertEqual(self.dll.SendInput.call_count, 1)
+        self.hook(600, 0x20C, 1)
+        self.hook(700, 0x20B, 2)
+        self.dll.GetAsyncKeyState.return_value = -32768
+        self.fire(1100)
+        self.hook(1200, 0x20C, 2)
+        self.fire(1200)
+        self.assertEqual(self.dll.SendInput.call_count, 1)
+
+    def test_close_and_navigation_still_protected_on_focus_change(self):
+        for name in ("close", "back", "forward", "middle"):
+            self.b.dispatch(name, 13)
+            self.b.dispatch(name, None)
+        self.dll.SendInput.assert_not_called()
+
     def test_correct_balanced_input(self):
         for action, keys in {
             "previous": [91, 17, 37],
