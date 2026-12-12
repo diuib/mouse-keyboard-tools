@@ -1,6 +1,0 @@
-* text=auto
-*.py text eol=lf
-*.command text eol=lf
-*.cmd text eol=crlf
-*.ahk text eol=crlf
-*.ini text eol=crlf
