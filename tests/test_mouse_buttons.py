@@ -55,9 +55,14 @@ class GesturesTest(unittest.TestCase):
         self.press(80, 125, point=(280, 100))
         self.assertNotIn("close", self.results())
 
+    def test_middle_click_just_below_hold_threshold(self):
+        self.press(0, 199)
+        self.assertEqual(self.g.deadline(), 499)
+        self.assertEqual(self.results(), ["middle"])
+
     def test_second_is_hold(self):
         self.press(0, 60)
-        self.press(100, 510)
+        self.press(100, 300)
         self.assertEqual(self.results(), ["overview"])
 
     def test_drag_does_not_close(self):
@@ -69,7 +74,7 @@ class GesturesTest(unittest.TestCase):
 
     def test_holds_fire_once_before_release(self):
         for key, delay, action in [
-            ("middle", 400, "overview"), ("back", 200, "next"), ("forward", 200, "previous")
+            ("middle", 200, "overview"), ("back", 200, "previous"), ("forward", 200, "next")
         ]:
             with self.subTest(key=key):
                 self.g.reset()
@@ -145,7 +150,7 @@ class WindowsTest(unittest.TestCase):
 
     def test_injected_side_hold_in_both_directions(self):
         self.b.trace = deque()
-        for side, arrow in ((1, 39), (2, 37)):
+        for side, arrow in ((1, 37), (2, 39)):
             self.assertEqual(self.hook(100, 0x20B, side, 1), 1)
             self.fire(299)
             self.dll.SendInput.assert_not_called()
@@ -188,7 +193,7 @@ class WindowsTest(unittest.TestCase):
         for button in (1, 2):
             self.assertEqual(self.hook(20, 0x20B, button), 1)
             self.assertEqual(self.hook(220, 0x20C, button), 1)
-        self.assertEqual(list(self.b.state.actions), [("next", 12), ("previous", 12)])
+        self.assertEqual(list(self.b.state.actions), [("previous", 12), ("next", 12)])
 
     def test_click_at_uptime_wrap(self):
         for t, msg in [(0, 0x207), (40, 0x208), (170, 0x207), (240, 0x208)]:
@@ -223,7 +228,7 @@ class WindowsTest(unittest.TestCase):
             self.fire(now + 530)
             self.assertEqual(self.dll.SendInput.call_count, step + 1)
             _, buf, _ = self.dll.SendInput.call_args.args
-            arrow = 39 if side == 1 else 37
+            arrow = 37 if side == 1 else 39
             self.assertEqual([p.data.key.vk for p in buf], [91, 17, arrow, arrow, 17, 91])
             self.assertEqual([p.data.key.flags for p in buf], [1, 0, 1, 3, 2, 3])
 
@@ -305,7 +310,7 @@ class WindowsTest(unittest.TestCase):
         self.dll.MsgWaitForMultipleObjectsEx.side_effect = wait
         self.dll.PeekMessageW.side_effect = peek
         self.b.run()
-        self.assertEqual(waits, [0xFFFFFFFF, 400, 300, 400, 0xFFFFFFFF])
+        self.assertEqual(waits, [0xFFFFFFFF, 200, 300, 200, 0xFFFFFFFF])
         self.assertEqual(self.dll.SendInput.call_count, 1)
         self.assertEqual(
             [p.data.key.vk for p in self.dll.SendInput.call_args.args[1]], [17, 87, 87, 17]

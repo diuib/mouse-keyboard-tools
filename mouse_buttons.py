@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from ctypes import wintypes as w
 
 SIDE_HOLD_MS = 200
-MIDDLE_HOLD_MS = 400
+MIDDLE_HOLD_MS = 200
 DOUBLE_MS = 300
 SLOP_PX = 6
 READY_NAME = r"Local\K855_M590_Native.Buttons"
@@ -18,7 +18,7 @@ DESKTOP = {"previous": "Win+Ctrl+左", "next": "Win+Ctrl+右"}
 EXTRA_TAG = 0x4D353930  # never process our own replays
 
 HOLD_MS = {"back": SIDE_HOLD_MS, "forward": SIDE_HOLD_MS, "middle": MIDDLE_HOLD_MS}
-LONG = {"back": "next", "forward": "previous", "middle": "overview"}
+LONG = {"back": "previous", "forward": "next", "middle": "overview"}
 KEYS = {
     "previous": (0x5B, 0x11, 0x25),  # Win + Ctrl + Left
     "next": (0x5B, 0x11, 0x27),
@@ -335,7 +335,7 @@ class Buttons:
             # Separate from the process stop event. Status follows the hook thread.
             marker = self.create_event(None, True, False, READY_NAME)
             self.ready.set()
-            self.log("鼠标增强已启用。Windows 1.7.4 · 中键双击关闭，长按任务视图。")
+            self.log("鼠标增强已启用。Windows 1.7.5 · 中键双击关闭，长按任务视图。")
             handles = (w.HANDLE * 2)(self.stop, self.cancel)
             msg = Message()
             while not self.closing:

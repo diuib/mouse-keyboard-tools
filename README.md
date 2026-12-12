@@ -5,7 +5,7 @@
 | 平台 | 下载 | 源码 |
 | --- | --- | --- |
 | Mac · Apple 芯片 | [罗技鼠标增强plus+ 安装包](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/logitech-mouse-plus-macos.dmg) | [应用内的 native.py](macos/native.py) |
-| Windows 1.7.4 | [native.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.4/native.py) · [mouse_buttons.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.4/mouse_buttons.py) · [mxswitch.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.4/mxswitch.py) · [CMD 命令清单](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.4/windows-cmd.txt) | [native.py](native.py) · [mouse_buttons.py](mouse_buttons.py) · [mxswitch.py](mxswitch.py) |
+| Windows 1.7.5 | [native.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.5/native.py) · [mouse_buttons.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.5/mouse_buttons.py) · [mxswitch.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.5/mxswitch.py) · [CMD 命令清单](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.5/windows-cmd.txt) | [native.py](native.py) · [mouse_buttons.py](mouse_buttons.py) · [mxswitch.py](mxswitch.py) |
 
 ## Mac
 
@@ -21,9 +21,9 @@
 python native.py auto
 ```
 
-**升级到 1.7.4**　先在原目录执行 `python native.py stop`，等程序退出后再覆盖文件。
+**升级到 1.7.5**　先在原目录执行 `python native.py stop`，等程序退出后再覆盖文件。
 
-- 从 1.7.1、1.7.2 或 1.7.3 升级只需替换 `mouse_buttons.py`。
+- 从 1.7.1 至 1.7.4 升级只需替换 `mouse_buttons.py`。
 - 从 1.7.0 或更早版本升级，请同时更新 `native.py` 和 `mouse_buttons.py`。
 
 然后依次运行以下两条命令。原有自启设置会保留。
@@ -51,9 +51,9 @@ python native.py status
 
 | 按键 | 短按 | 双击 | 长按 |
 |---|---|---|---|
-| 后退侧键 | 后退 | 两次后退 | 200 毫秒，切到下一个桌面（右） |
-| 前进侧键 | 前进 | 两次前进 | 200 毫秒，切到上一个桌面（左） |
-| 滚轮中键 | 原生中键 | Ctrl+W | 400 毫秒，打开任务视图 |
+| 后退侧键 | 后退 | 两次后退 | 200 毫秒，切到上一个桌面（左） |
+| 前进侧键 | 前进 | 两次前进 | 200 毫秒，切到下一个桌面（右） |
+| 滚轮中键 | 原生中键 | Ctrl+W | 200 毫秒，打开任务视图 |
 
 - 中键第一次松开后等待 300 毫秒。期间在同一前台窗口、相近位置再次按下并短按松开，只发送一次 Ctrl+W。关闭标签页还是窗口由应用决定。单击浏览器标签栏时，浏览器自身仍可能用原生中键关闭标签页。
 - 长按到时只触发一次，松开不补发短按。按住中键移动超过 6 像素进入拖动。可在 `mouse_buttons.py` 顶部调整侧键长按 `SIDE_HOLD_MS`、中键长按 `MIDDLE_HOLD_MS` 和中键双击 `DOUBLE_MS`，保存后停止并重新启动。
@@ -63,11 +63,13 @@ python native.py status
 
 ### 检查桌面切换
 
-如果短按正常、长按没有反应，先用 Win+Tab 确认有两个以上的虚拟桌面。从最左边的桌面长按后退侧键，再长按前进侧键返回。到达最左或最右的桌面后，继续向同方向切换没有效果。
+如果短按正常、长按没有反应，先用 Win+Tab 确认有两个以上的虚拟桌面。从最左边的桌面长按前进侧键，再长按后退侧键返回。到达最左或最右的桌面后，继续向同方向切换没有效果。
 
-若键盘 Win+Ctrl+左右方向键可以往返，但鼠标仍不能，运行 `python native.py stop`，然后在原目录执行 `python native.py --foreground`。分别按住后退、前进侧键约 1 秒，查看「原生」或「模拟」和收到的按压时长。若实际按住 1 秒，程序却只收到几十毫秒的点击，就无法从这对事件还原长按。可以临时退出改键软件后对照。出现「Windows 接收 6/6 个按键事件」说明快捷键序列已提交，仍需观察桌面是否切换。前台诊断结束后按 Ctrl+C，再运行 `python native.py`。
+若键盘 Win+Ctrl+左右方向键可以往返，但鼠标仍不能，运行 `python native.py stop`，然后在原目录执行 `python native.py --foreground`。分别按住前进、后退侧键约 1 秒，查看「原生」或「模拟」和收到的按压时长。若实际按住 1 秒，程序却只收到几十毫秒的点击，就无法从这对事件还原长按。可以临时退出改键软件后对照。出现「Windows 接收 6/6 个按键事件」说明快捷键序列已提交，仍需观察桌面是否切换。前台诊断结束后按 Ctrl+C，再运行 `python native.py`。
 
 ## 版本说明
+
+1.7.5 中键长按 200 毫秒打开任务视图。两个侧键的长按方向与 1.7.4 对调，后退向左，前进向右。中键双击间隔仍为 300 毫秒。
 
 1.7.4 将两个侧键的长按时间从 400 毫秒缩短到 200 毫秒，并对调桌面切换方向。短按导航和中键手势不变。
 
