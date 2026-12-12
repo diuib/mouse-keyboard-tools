@@ -169,7 +169,7 @@ def idle_meter():
 
 
 @contextmanager
-def windows_arrival():
+def windows_arrival(buttons=None):
     # HID arrival only. No message window and no keyboard hooks.
     from ctypes import wintypes as w
 
@@ -192,6 +192,8 @@ def windows_arrival():
     def on_device(handle, context, action, data, length):
         if action == 0:
             kernel.SetEvent(changed)
+        elif action == 1 and buttons:  # HID removal, including a manual switch
+            buttons.reset()
         return 0
 
     # CM_NOTIFY_FILTER holds a union large enough for WCHAR[MAX_DEVICE_ID_LEN].
@@ -305,7 +307,7 @@ def mac_arrival():
         typed(io.IONotificationPortDestroy, None, ptr)(port)
 
 
-def watch(dev, change, keys, preview, idle, period, stats):
+def watch(dev, change, keys, preview, idle, period, stats, buttons=None):
     """Read unsolicited switch notifications even when idle. No catch-up bursts."""
     due = time.monotonic() + period
     errors = 0
@@ -341,6 +343,8 @@ def watch(dev, change, keys, preview, idle, period, stats):
         channel = target(frame, keys, change, LOCAL)
         if channel is None or channel == LOCAL:
             continue
+        if buttons:
+            buttons.reset()
         say(f"原生按键 {channel}")
         if channel == 3:
             say("手机频道，鼠标留在原处。")
@@ -349,7 +353,7 @@ def watch(dev, change, keys, preview, idle, period, stats):
         return channel
 
 
-def session(preview, idle, period):
+def session(preview, idle, period, buttons=None):
     with connected(K855) as (args, h):
         if not args or h != (3, LOCAL - 1):
             raise OSError(f"等待 K855 连接频道 {LOCAL}")
@@ -361,7 +365,7 @@ def session(preview, idle, period):
             stats = [0]
             started = time.monotonic()
             try:
-                return watch(dev, change, keys, preview, idle, period, stats)
+                return watch(dev, change, keys, preview, idle, period, stats, buttons)
             finally:
                 say(
                     f"本次监听 {time.monotonic() - started:.0f} 秒，保活查询 {stats[0]} 次。"
@@ -581,10 +585,18 @@ def main():
     backoff = 1
     try:
         with ExitStack() as stack:
+            buttons = None
             if not MAC:
-                stack.enter_context(windows_control())
+                stop = stack.enter_context(windows_control())
+                if stop and not preview and "--one" not in args:
+                    try:
+                        import mouse_buttons
+
+                        buttons = stack.enter_context(mouse_buttons.running(say, stop))
+                    except (ImportError, OSError, RuntimeError, AttributeError) as exc:
+                        say(f"未启用鼠标增强，键鼠联动继续运行。{exc}")
             try:
-                wait = stack.enter_context(mac_arrival() if MAC else windows_arrival())
+                wait = stack.enter_context(mac_arrival() if MAC else windows_arrival(buttons))
             except (AttributeError, OSError):
                 say("系统设备通知不可用，改为低频检查本机设备列表。")
 
@@ -597,7 +609,7 @@ def main():
                     while not interfaces(K855):
                         backoff = 1
                         wait()
-                    dest = session(preview, idle, period)
+                    dest = session(preview, idle, period, buttons)
                     if dest and "--one" in sys.argv:
                         return
                     say("等待 K855 返回 …")

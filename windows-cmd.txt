@@ -1,0 +1,37 @@
+﻿罗技鼠标增强plus+ · Windows 11
+
+需要 Python 3.9 或更高版本。在脚本所在文件夹打开 CMD 执行命令。
+
+原目录升级
+1. 在原目录停止旧程序，等它退出。
+   python native.py stop
+2. 替换 native.py，加入 mouse_buttons.py，保留原有 mxswitch.py。
+3. 在原目录重新启动。原来的自启设置继续有效。
+   python native.py
+
+首次使用或更换文件夹
+将 native.py、mxswitch.py、mouse_buttons.py 放在同一文件夹。
+设置当前用户登录自启并立即运行
+   python native.py auto
+
+日常操作
+   python native.py status     查看进程及登录自启状态
+   python native.py stop       退出，保留登录自启
+   python native.py noauto     取消登录自启，不停止当前程序
+   python native.py            手动后台启动
+   python native.py --foreground    停止后台后，在前台查看启动和错误提示
+
+按键
+后退侧键    短按后退，长按切到上一个虚拟桌面
+前进侧键    短按前进，长按切到下一个虚拟桌面
+滚轮中键    单击原生中键，双击 Ctrl+W，长按打开任务视图
+
+长按 400 毫秒触发一次，松开不再触发。按住中键移动超过 6 像素进入拖动。
+中键单击要等 300 毫秒确认。双击请在同一前台窗口、相近位置完成。
+Ctrl+W 由应用决定关闭窗口还是标签页。浏览器标签栏仍保留原生中键单击关闭标签的行为。
+建议先用空白标签页和两个虚拟桌面试用。可在 mouse_buttons.py 顶部修改 HOLD_MS 和 DOUBLE_MS，重启生效。
+
+注意
+影响当前 Windows 桌面的标准中键和侧键，不能按鼠标型号区分。其他改键软件可能冲突。
+如需仅保留键鼠联动，先停止程序，将 mouse_buttons.py 移出目录后再启动。
+若单位策略或前台程序权限阻止快捷键，增强功能可能不生效。status 仅表示后台进程和登录自启状态。
