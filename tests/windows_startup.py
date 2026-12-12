@@ -78,12 +78,13 @@ def check_actions():
             result = peek(ptr, *args)
             msg = ct.cast(ptr, ct.POINTER(mb.w.MSG)).contents
             if result and msg.message == test_msg:
-                event = mb.MouseHook(mb.Point(12, 12), msg.lParam << 16, 0, msg.time, 0)
+                side, flags = divmod(msg.lParam, 2)
+                event = mb.MouseHook(mb.Point(12, 12), side << 16, flags, msg.time, 0)
                 assert buttons.callback(0, msg.wParam, ct.addressof(event)) == 1
             return result
 
-        def button(msg, side=0):
-            assert post(buttons.thread.native_id, test_msg, msg, side)
+        def button(msg, side=0, injected=False):
+            assert post(buttons.thread.native_id, test_msg, msg, 2 * side + int(injected))
 
         def expect(action):
             actual = actions.get(timeout=3)
@@ -101,6 +102,14 @@ def check_actions():
                 button(0x20B, side)
                 expect(long)
                 button(0x20C, side)
+            for side, short, long in [(2, "forward", "next"), (1, "back", "previous")]:
+                print("Injected XBUTTON", side, flush=True)
+                button(0x20B, side, injected=True)
+                button(0x20C, side, injected=True)
+                expect(short)
+                button(0x20B, side, injected=True)
+                expect(long)
+                button(0x20C, side, injected=True)
             for i in range(3):
                 # Switch right from a window, then back from an empty desktop.
                 for side, foreground, action in [(2, 42, "next"), (1, None, "previous")]:

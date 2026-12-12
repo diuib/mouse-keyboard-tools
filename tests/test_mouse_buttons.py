@@ -2,6 +2,7 @@
 
 import ctypes as ct
 import unittest
+from collections import deque
 from contextlib import nullcontext
 from unittest.mock import Mock, patch
 
@@ -124,20 +125,58 @@ class WindowsTest(unittest.TestCase):
         ):
             self.b = mb.Buttons(self.log.append, 21)
 
-    def hook(self, t, msg, data=0, flags=0, x=20):
+    def hook(self, t, msg, data=0, flags=0, x=20, extra=0):
         self.dll.GetTickCount64.return_value = t
-        packet = mb.MouseHook(mb.Point(x, 15), data << 16, flags, t, 0)
+        packet = mb.MouseHook(mb.Point(x, 15), data << 16, flags, t, extra)
         return self.b.callback(0, msg, ct.addressof(packet))
 
     def test_passthrough(self):
         for msg in (0x200, 0x201, 0x202, 0x204, 0x205, 0x20A, 0x20E, 0x208):
             self.assertEqual(self.hook(0, msg), 0)
         self.assertEqual(self.hook(1, 0x207, flags=1), 0)
-        self.assertEqual(self.hook(2, 0x20B, 1, 1), 0)
+        self.assertEqual(self.hook(2, 0x20B, 1, 1, extra=mb.EXTRA_TAG), 0)
         self.dll.GetAsyncKeyState.return_value = -32768
         self.assertEqual(self.hook(3, 0x207), 0)
         self.assertFalse(self.b.state.down)
         self.assertFalse(self.b.state.actions)
+
+    def test_injected_side_hold_in_both_directions(self):
+        self.b.trace = deque()
+        for side, arrow in ((1, 37), (2, 39)):
+            self.assertEqual(self.hook(100, 0x20B, side, 1), 1)
+            self.fire(500)
+            self.assertEqual(self.hook(1100, 0x20C, side, 1), 1)
+            self.fire(1100)
+            self.dll.SendInput.assert_called_once()
+            batch = self.dll.SendInput.call_args.args[1]
+            self.assertEqual([p.data.key.vk for p in batch], [91, 17, arrow, arrow, 17, 91])
+            self.assertIn("1000 ms", self.b.trace[-1])
+            self.dll.SendInput.reset_mock()
+
+    def test_injected_short_click_replayed_once(self):
+        self.b.trace = deque()
+        for side, duration in ((1, 0), (2, 20)):
+            self.assertEqual(self.hook(100, 0x20B, side, 1), 1)
+            self.assertEqual(self.hook(100 + duration, 0x20C, side, 1), 1)
+            self.fire(100 + duration)
+            self.assertIn(f"{duration} ms", self.b.trace[-1])
+            batch = self.dll.SendInput.call_args.args[1]
+            self.assertEqual(len(batch), 2)
+            for msg, item in zip((0x20B, 0x20C), batch):
+                mouse = item.data.mouse
+                self.assertEqual((mouse.data, mouse.extra), (side, mb.EXTRA_TAG))
+                self.assertEqual(self.hook(150, msg, side, 1, extra=mouse.extra), 0)
+            self.fire(700)
+            self.dll.SendInput.assert_called_once()
+            self.dll.SendInput.reset_mock()
+
+    def test_injected_middle_and_lower_integrity_input_are_ignored(self):
+        for msg, side, flags in ((0x207, 0, 1), (0x20B, 1, 3)):
+            for start in (100, 200):
+                self.assertEqual(self.hook(start, msg, side, flags), 0)
+                self.assertEqual(self.hook(start + 20, msg + 1, side, flags), 0)
+        self.fire(900)
+        self.dll.SendInput.assert_not_called()
 
     def test_hold_without_motion(self):
         for button in (1, 2):

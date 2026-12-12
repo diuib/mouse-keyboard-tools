@@ -14,7 +14,7 @@ READY_NAME = r"Local\K855_M590_Native.Buttons"
 
 SIDES = {"back": "后退", "forward": "前进"}
 DESKTOP = {"previous": "Win+Ctrl+左", "next": "Win+Ctrl+右"}
-EXTRA_TAG = 0x4D353930  # mark our own replays for the foreground diagnostics
+EXTRA_TAG = 0x4D353930  # never process our own replays
 
 LONG = {"back": "previous", "forward": "next", "middle": "overview"}
 KEYS = {
@@ -176,6 +176,7 @@ class Buttons:
         self.state = Gestures()
         # Never write to a console from the hook. The background worker has no trace.
         self.trace = deque(maxlen=32) if sys.stdout and sys.stdout.isatty() else None
+        self.trace_starts = {}
         self.stop = stop
         self.ready = threading.Event()
         self.closing = False
@@ -240,10 +241,16 @@ class Buttons:
                 state.pending = None
             return False
         event = MouseHook.from_address(address)
-        if event.flags & 1:  # never reinterpret SendInput
-            if self.trace is not None and msg == 0x20B and event.extra != EXTRA_TAG:
-                self.trace.append("收到其他软件模拟的侧键，已放行。请检查是否有其他改键程序。")
-            return False
+        injected = event.flags & 1
+        if injected:
+            # Drivers can forward XBUTTON events as injected input. Only handle
+            # side buttons, excluding our own replay and lower-integrity senders.
+            if msg not in (0x20B, 0x20C) or event.extra == EXTRA_TAG:
+                return False
+            if event.flags & 2:
+                if self.trace is not None and msg == 0x20B:
+                    self.trace.append("模拟侧键来自较低权限的进程，已放行。")
+                return False
         point = (event.pt.x, event.pt.y)
         if msg == 0x200:
             state.move(point)
@@ -272,7 +279,14 @@ class Buttons:
                 self.trace.append(f"{SIDES[key]}侧键按下时有修饰键，已放行。")
             return False
         if self.trace is not None and key in SIDES:
-            self.trace.append(f"{SIDES[key]}侧键{'按下' if pressed else '松开'} · {when} ms")
+            source = "模拟" if injected else "原生"
+            if pressed:
+                self.trace_starts[key] = when
+                detail = "按下"
+            else:
+                elapsed = when - self.trace_starts.pop(key, when)
+                detail = f"松开 · 收到的按压时长 {elapsed} ms"
+            self.trace.append(f"{SIDES[key]}侧键（{source}）{detail}")
         state.button(key, pressed, when, self.foreground(), point)
         return True
 
@@ -319,7 +333,7 @@ class Buttons:
             # Separate from the process stop event. Status follows the hook thread.
             marker = self.create_event(None, True, False, READY_NAME)
             self.ready.set()
-            self.log("鼠标增强已启用。Windows 1.7.2 · 中键双击关闭，长按任务视图。")
+            self.log("鼠标增强已启用。Windows 1.7.3 · 中键双击关闭，长按任务视图。")
             handles = (w.HANDLE * 2)(self.stop, self.cancel)
             msg = Message()
             while not self.closing:

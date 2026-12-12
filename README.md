@@ -5,7 +5,7 @@
 | 平台 | 下载 | 源码 |
 | --- | --- | --- |
 | Mac · Apple 芯片 | [罗技鼠标增强plus+ 安装包](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/logitech-mouse-plus-macos.dmg) | [应用内的 native.py](macos/native.py) |
-| Windows 1.7.2 | [native.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.2/native.py) · [mouse_buttons.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.2/mouse_buttons.py) · [mxswitch.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.2/mxswitch.py) · [CMD 命令清单](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.2/windows-cmd.txt) | [native.py](native.py) · [mouse_buttons.py](mouse_buttons.py) · [mxswitch.py](mxswitch.py) |
+| Windows 1.7.3 | [native.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.3/native.py) · [mouse_buttons.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.3/mouse_buttons.py) · [mxswitch.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.3/mxswitch.py) · [CMD 命令清单](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.3/windows-cmd.txt) | [native.py](native.py) · [mouse_buttons.py](mouse_buttons.py) · [mxswitch.py](mxswitch.py) |
 
 ## Mac
 
@@ -21,9 +21,9 @@
 python native.py auto
 ```
 
-**升级到 1.7.2**　先在原目录执行 `python native.py stop`，等程序退出后再覆盖文件。
+**升级到 1.7.3**　先在原目录执行 `python native.py stop`，等程序退出后再覆盖文件。
 
-- 从 1.7.1 升级只需替换 `mouse_buttons.py`。
+- 从 1.7.1 或 1.7.2 升级只需替换 `mouse_buttons.py`。
 - 从 1.7.0 或更早版本升级，请同时更新 `native.py` 和 `mouse_buttons.py`。
 
 然后依次运行以下两条命令。原有自启设置会保留。
@@ -65,9 +65,11 @@ python native.py status
 
 如果短按正常、长按没有反应，先用 Win+Tab 确认有两个以上的虚拟桌面。从最左边的桌面长按前进侧键，再长按后退侧键返回。到达最左或最右的桌面后，继续向同方向切换没有效果。
 
-若键盘 Win+Ctrl+左右方向键可以往返，但鼠标仍不能，运行 `python native.py stop`，然后在原目录执行 `python native.py --foreground`。请在本地 CMD 查看两边侧键的按下、松开和长按输出。出现「Windows 接收 6/6 个按键事件」说明快捷键序列已提交，仍需观察桌面是否切换。前台诊断结束后按 Ctrl+C，再运行 `python native.py`。
+若键盘 Win+Ctrl+左右方向键可以往返，但鼠标仍不能，运行 `python native.py stop`，然后在原目录执行 `python native.py --foreground`。分别按住前进、后退侧键约 1 秒，查看「原生」或「模拟」和收到的按压时长。若实际按住 1 秒，程序却只收到几十毫秒的点击，就无法从这对事件还原长按。可以临时退出改键软件后对照。出现「Windows 接收 6/6 个按键事件」说明快捷键序列已提交，仍需观察桌面是否切换。前台诊断结束后按 Ctrl+C，再运行 `python native.py`。
 
 ## 版本说明
+
+1.7.3 支持其他软件转发的模拟侧键。此功能也会处理其他应用发出的同类事件，无法按设备或应用区分。程序自身的按键回放、较低权限进程模拟的侧键和模拟中键均不参与手势判断。前台诊断会显示按压时长。键鼠联动、中键操作和保活策略不变。
 
 1.7.2 允许在没有活动窗口或焦点变化时切换桌面，并修复漏收侧键松开事件后再次长按失效的问题。中键双击关闭仍检查前台窗口。
 

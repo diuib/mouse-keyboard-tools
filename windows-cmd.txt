@@ -1,11 +1,11 @@
-﻿罗技鼠标增强plus+ · Windows 11 · 1.7.2
+﻿罗技鼠标增强plus+ · Windows 11 · 1.7.3
 
 需要 Python 3.9 或更高版本。在脚本所在文件夹打开 CMD 执行命令。
 
 原目录升级
 1. 在原目录停止旧程序，等它退出。
    python native.py stop
-2. 从 1.7.1 升级只需替换 mouse_buttons.py。
+2. 从 1.7.1 或 1.7.2 升级只需替换 mouse_buttons.py。
    从 1.7.0 或更早版本升级，请同时更新 native.py 和 mouse_buttons.py。
 3. 在原目录重新启动。原来的自启设置继续有效。
    python native.py
@@ -39,7 +39,9 @@ Ctrl+W 由应用决定关闭窗口还是标签页。浏览器标签栏仍保留�
 若键盘能切换但鼠标不能，请执行
    python native.py stop
    python native.py --foreground
-依次长按两个侧键。6/6 表示 Windows 接收了完整快捷键序列，是否切换成功请以实际桌面为准。
+分别按住前进、后退侧键约 1 秒。查看「原生」或「模拟」和收到的按压时长。
+若只收到几十毫秒的点击，就无法从这对事件还原长按。可临时退出改键软件后对照。
+6/6 表示 Windows 接收了完整快捷键序列，是否切换成功请以实际桌面为准。
 按 Ctrl+C 退出前台，再运行 python native.py 恢复后台。
 
 注意
