@@ -8,13 +8,16 @@
 
 **Windows**（Python 3.9+）
 
-升级时先在旧窗口按 Ctrl+C 退出，再替换 `native.py`。在脚本目录按需运行以下命令。
+升级时只需替换 `native.py`。在脚本目录打开 CMD，运行一次 `python native.py auto`，即可立即启动并在以后登录 Windows 时静默运行。
+
+仅设置当前用户的启动项 `K855 M590 Native`，通常无需管理员权限。单位策略可能限制自启。移动脚本或更换 Python 后，请重新运行一次 `auto`。
 
 | 操作 | 命令 |
 | --- | --- |
-| 后台启动 | `python native.py` |
-| 查看状态 | `python native.py status` |
-| 停止联动 | `python native.py stop` |
+| 查看运行状态和自启登记情况 | `python native.py status` |
+| 临时退出，保留登录自启 | `python native.py stop` |
+| 取消登录自启，当前进程不受影响 | `python native.py noauto` |
+| 手动启动 | `python native.py` |
 
 启动后可以关闭 CMD，任务栏和系统托盘都没有图标。重复启动只运行一份。停止可能需要几秒。
 

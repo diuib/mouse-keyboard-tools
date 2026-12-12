@@ -416,6 +416,46 @@ def windows_state(stop=False):
         api.CloseHandle(handle)
 
 
+def windows_autostart(action):
+    """Only an explicit auto/noauto command changes the current user's Run entry."""
+    import winreg
+    from pathlib import Path
+
+    root = winreg.HKEY_CURRENT_USER
+    run = r"Software\Microsoft\Windows\CurrentVersion\Run"
+    name = "K855 M590 Native"
+    try:
+        if action == "auto":
+            pythonw = Path(sys.executable).with_name("pythonw.exe")
+            if not pythonw.is_file():
+                raise SystemExit(f"找不到 {pythonw}，未设置自启。")
+            # pythonw has no console. Run the listener directly at sign-in.
+            command = f'"{pythonw}" -B "{Path(__file__).absolute()}" --foreground'
+            if len(command.encode("utf-16-le")) > 520:
+                raise SystemExit("自启命令超过 260 个字符，请缩短脚本路径。")
+            with winreg.CreateKeyEx(root, run, 0, winreg.KEY_SET_VALUE) as key:
+                winreg.SetValueEx(key, name, 0, winreg.REG_SZ, command)
+            say("已为当前用户设置登录自启。")
+        elif action == "noauto":
+            try:
+                with winreg.OpenKey(root, run, 0, winreg.KEY_SET_VALUE) as key:
+                    winreg.DeleteValue(key, name)
+            except FileNotFoundError:
+                pass
+            say("已取消登录自启。当前运行状态不变。")
+        elif action == "status":
+            try:
+                with winreg.OpenKey(root, run, 0, winreg.KEY_QUERY_VALUE) as key:
+                    winreg.QueryValueEx(key, name)
+                say("登录启动项已登记。")
+            except FileNotFoundError:
+                say("未设置登录自启。")
+    except OSError as exc:
+        raise SystemExit(
+            f"无法访问当前用户的启动项，请检查权限或单位策略。{exc}"
+        ) from None
+
+
 def windows_command(action, options):
     import os
     import subprocess
@@ -500,15 +540,23 @@ def main():
     if sys.platform == "win32":
         if sys.stdout is not None:
             sys.stdout.reconfigure(errors="replace")
+        if args in (["auto"], ["noauto"]):
+            windows_autostart(args[0])
+            if args == ["auto"]:
+                windows_command("start", [])
+            return
         if args in (["status"], ["stop"]):
-            return windows_command(args[0], [])
+            windows_command(args[0], [])
+            if args == ["status"]:
+                windows_autostart("status")
+            return
         if args[:1] == ["start"]:
             args = args[1:]
         if any(
             a not in ("--foreground", "--steady", "--preview", "--one") for a in args
         ):
             raise SystemExit(
-                "用法: python native.py [start|stop|status|--foreground|--steady]"
+                "用法: python native.py [auto|noauto|start|stop|status|--foreground|--steady]"
             )
         # Preview and one-shot diagnostics stay attached to their console.
         if not any(a in args for a in ("--foreground", "--preview", "--one")):
