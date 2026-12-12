@@ -1,13 +1,15 @@
-﻿罗技鼠标增强plus+ · Windows 11
+﻿罗技鼠标增强plus+ · Windows 11 · 1.7.1
 
 需要 Python 3.9 或更高版本。在脚本所在文件夹打开 CMD 执行命令。
 
 原目录升级
 1. 在原目录停止旧程序，等它退出。
    python native.py stop
-2. 替换 native.py，加入 mouse_buttons.py，保留原有 mxswitch.py。
+2. 替换 native.py 和 mouse_buttons.py，保留原有 mxswitch.py。
 3. 在原目录重新启动。原来的自启设置继续有效。
    python native.py
+4. 检查输出是否包含「鼠标增强已启用」。
+   python native.py status
 
 首次使用或更换文件夹
 将 native.py、mxswitch.py、mouse_buttons.py 放在同一文件夹。
@@ -15,7 +17,7 @@
    python native.py auto
 
 日常操作
-   python native.py status     查看进程及登录自启状态
+   python native.py status     查看鼠标增强、键盘监听及自启状态
    python native.py stop       退出，保留登录自启
    python native.py noauto     取消登录自启，不停止当前程序
    python native.py            手动后台启动
@@ -34,4 +36,5 @@ Ctrl+W 由应用决定关闭窗口还是标签页。浏览器标签栏仍保留�
 注意
 影响当前 Windows 桌面的标准中键和侧键，不能按鼠标型号区分。其他改键软件可能冲突。
 如需仅保留键鼠联动，先停止程序，将 mouse_buttons.py 移出目录后再启动。
-若单位策略或前台程序权限阻止快捷键，增强功能可能不生效。status 仅表示后台进程和登录自启状态。
+若单位策略或前台程序权限阻止快捷键，增强功能可能不生效。请先停止后台，再使用 --foreground 排查。
+重复执行 auto 不会重启旧进程。请确认两个新版文件名没有多余的 (1) 或 .txt。

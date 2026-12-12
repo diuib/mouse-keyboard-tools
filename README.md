@@ -5,7 +5,7 @@
 | 平台 | 下载 | 源码 |
 | --- | --- | --- |
 | Mac · Apple 芯片 | [罗技鼠标增强plus+ 安装包](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/logitech-mouse-plus-macos.dmg) | [应用内的 native.py](macos/native.py) |
-| Windows 1.7 | [native.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.0/native.py) · [mouse_buttons.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.0/mouse_buttons.py) · [mxswitch.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.0/mxswitch.py) · [CMD 命令清单](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.0/windows-cmd.txt) | [native.py](native.py) · [mouse_buttons.py](mouse_buttons.py) · [mxswitch.py](mxswitch.py) |
+| Windows 1.7.1 | [native.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.1/native.py) · [mouse_buttons.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.1/mouse_buttons.py) · [mxswitch.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.1/mxswitch.py) · [CMD 命令清单](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.1/windows-cmd.txt) | [native.py](native.py) · [mouse_buttons.py](mouse_buttons.py) · [mxswitch.py](mxswitch.py) |
 
 ## Mac
 
@@ -21,12 +21,19 @@
 python native.py auto
 ```
 
-原目录升级时先运行 `python native.py stop`，确认已停止后替换 `native.py`，加入 `mouse_buttons.py`，保留原有的 `mxswitch.py`。再运行 `python native.py`，原有自启设置会保留。
+**从 1.7.0 升级**　先在原目录执行 `python native.py stop`，等程序退出后，替换 `native.py` 和 `mouse_buttons.py`，保留 `mxswitch.py`。然后依次运行以下两条命令，原有自启设置会保留。
+
+```bat
+python native.py
+python native.py status
+```
+
+确认输出中有「鼠标增强已启用」。如果仍显示「未检测到鼠标增强」，请确认两个新版文件名没有被浏览器加上 `(1)` 或 `.txt`。单独重复运行 `auto` 不会替换正在运行的旧进程。
 
 | 操作 | 命令 |
 | --- | --- |
 | 手动后台启动 | `python native.py` |
-| 查看运行和自启状态 | `python native.py status` |
+| 查看鼠标增强、键盘监听和自启状态 | `python native.py status` |
 | 临时退出，保留登录自启 | `python native.py stop` |
 | 取消登录自启，当前进程不受影响 | `python native.py noauto` |
 | 停止后台后，在前台排查问题 | `python native.py --foreground` |
@@ -47,11 +54,11 @@ python native.py auto
 - 长按到时只触发一次，松开不补发短按。按住中键移动超过 6 像素进入拖动。可在 `mouse_buttons.py` 顶部调整 `HOLD_MS` 和 `DOUBLE_MS`，保存后停止并重新启动。
 - 作用范围是当前 Windows 桌面中上报标准中键和侧键的鼠标。已有改键软件可能拦截或重复处理这些按钮。高权限窗口可能拒绝接收快捷键。
 - 鼠标增强使用 Windows 事件，不轮询键鼠，不修改硬件配置。键盘离线时仍可用。只需键鼠联动时，停止程序，将 `mouse_buttons.py` 移出该目录后重新启动。
-- 验证时先用空白标签页和两个虚拟桌面。运行 `python native.py --foreground` 可查看鼠标增强的启动结果，`status` 只显示进程与自启状态。
+- 验证时先用空白标签页和两个虚拟桌面。若按键无反应，先停止后台，再运行 `python native.py --foreground` 查看具体错误。
 
 ## 版本说明
 
-本次仅更新 Windows。Mac 仍为 1.6，无需重装。两端沿用相同的默认保活策略。使用中每 5 秒查询一次键盘，空闲 8 秒后暂停主动查询，恢复操作时不额外加速。收到原生切换通知时立即处理，无需等待下次查询。
+1.7.1 修复了 Windows 1.7.0 中键鼠联动运行正常但鼠标增强未启动的问题。`status` 分别显示鼠标增强和 K855 监听状态。Mac 仍为 1.6，无需重装。两端沿用相同的默认保活策略。使用中每 5 秒查询一次键盘，空闲 8 秒后暂停主动查询，恢复操作时不额外加速。收到原生切换通知时立即处理，无需等待下次查询。
 
 Mac 应用内的 [native.py](macos/native.py) 使用 macOS 文件锁显示监听就绪状态。Windows 请使用根目录的 [native.py](native.py)，两端共用 [mxswitch.py](mxswitch.py)。长时间空闲后若鼠标未跟随，可短按鼠标实体键同步。
 
