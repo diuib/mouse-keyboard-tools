@@ -5,7 +5,7 @@
 | 平台 | 下载 | 源码 |
 | --- | --- | --- |
 | Mac · Apple 芯片 | [罗技鼠标增强plus+ 安装包](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/logitech-mouse-plus-macos.dmg) | [应用内的 native.py](macos/native.py) |
-| Windows | [native.py](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/native.py) · [mxswitch.py](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/mxswitch.py) · [CMD 命令清单](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/windows-cmd.txt) | [native.py](native.py) · [mxswitch.py](mxswitch.py) |
+| Windows | [native.py](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/native.py) · [mxswitch.py](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/mxswitch.py) · [CMD 命令清单](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.6.0/windows-cmd.txt?rev=0854f87) | [native.py](native.py) · [mxswitch.py](mxswitch.py) |
 
 ## Mac
 
