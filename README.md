@@ -1,37 +1,40 @@
-# K855 + M590 原生键鼠联动
+# 罗技鼠标增强plus+
 
-[下载两个脚本](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/mouse-keyboard-tools-windows.zip) · [native.py](https://raw.githubusercontent.com/diuib/mouse-keyboard-tools/main/native.py) · [mxswitch.py](https://raw.githubusercontent.com/diuib/mouse-keyboard-tools/main/mxswitch.py)
+用 Logitech K855 的 Easy-Switch 键切换电脑，M590 鼠标跟随。键鼠都通过蓝牙配对，① 对应 Windows，② 对应 Mac。③ 只切键盘到手机。两台电脑各自运行，无需互通。
 
-键盘和鼠标都通过蓝牙配对，① 对应 Windows，② 对应 Mac。单按①或②时鼠标跟随键盘，③只切键盘到手机。两台电脑无需互通。
+| 平台 | 下载 | 源码 |
+| --- | --- | --- |
+| Mac · Apple 芯片 | [罗技鼠标增强plus+ 安装包](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/logitech-mouse-plus-macos.dmg) | [应用内的 native.py](macos/native.py) |
+| Windows | [两个 Python 脚本](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/mouse-keyboard-tools-windows.zip) · [CMD 命令清单](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/windows-cmd.txt) | [native.py](native.py) · [mxswitch.py](mxswitch.py) |
 
-两台电脑各放一份 `native.py` 和 `mxswitch.py`，放在同一文件夹。在该文件夹打开终端，只运行 `native.py`。
+## Mac
 
-**Windows**（Python 3.9+）
+打开 DMG，将「罗技鼠标增强plus+」拖入「应用程序」。打开应用，在「系统设置 → 隐私与安全 → 输入监控」中允许这个应用，再点击「启用联动」。键盘连上②并显示「监听就绪」后即可切换。关闭窗口后联动继续运行。可在应用内暂停、恢复、设置登录自启或卸载。
 
-升级时只需替换 `native.py`。在脚本目录打开 CMD，运行一次 `python native.py auto`，即可立即启动并在以后登录 Windows 时静默运行。
+当前安装包适用于 Apple 芯片、macOS 14 及以上，需要本机的 Xcode 或命令行工具提供 Python 3.9，已内置对应的 hidapi。应用为本地签名，未经 Apple 公证。更新后若提示缺少权限，请重新确认输入监控授权。
 
-仅设置当前用户的启动项 `K855 M590 Native`，通常无需管理员权限。单位策略可能限制自启。移动脚本或更换 Python 后，请重新运行一次 `auto`。
+## Windows CMD
+
+需要 Python 3.9 或更高版本。解压 ZIP，在同时包含 `native.py` 和 `mxswitch.py` 的文件夹打开 CMD。首次启用并设置当前用户登录自启，运行一次即可。
+
+```bat
+python native.py auto
+```
 
 | 操作 | 命令 |
 | --- | --- |
-| 查看运行状态和自启登记情况 | `python native.py status` |
+| 手动后台启动 | `python native.py` |
+| 查看运行和自启状态 | `python native.py status` |
 | 临时退出，保留登录自启 | `python native.py stop` |
 | 取消登录自启，当前进程不受影响 | `python native.py noauto` |
-| 手动启动 | `python native.py` |
+| 停止后台后，在前台排查问题 | `python native.py --foreground` |
 
-启动后可以关闭 CMD，任务栏和系统托盘都没有图标。重复启动只运行一份。停止可能需要几秒。
+启动后可以关闭 CMD，无任务栏或托盘图标。只设置当前用户的启动项，通常无需管理员权限。移动脚本或更换 Python 后，重新运行 `python native.py auto` 即可。
 
-如果连启动时也不想看到窗口，按 Win+R，输入 `pythonw "D:\mouseplus\native.py"`。退出时输入 `pythonw "D:\mouseplus\native.py" stop`。请换成实际路径。排查问题可先停止联动，再运行 `python native.py --foreground`。
+如需从「运行」窗口静默启动，按 Win+R 输入 `pythonw "D:\mouseplus\native.py"`。退出时输入 `pythonw "D:\mouseplus\native.py" stop`。请换成实际路径。
 
-**Mac**（仅首次需要安装 hidapi）
+## 版本说明
 
-```sh
-python3 -m pip install hidapi==0.15.0
-python3 native.py
-```
-
-Mac 端保持终端运行，按 Ctrl+C 退出。
-
-长时间空闲后若鼠标未跟随，可短按鼠标实体键同步。
+Mac 应用内的 [native.py](macos/native.py) 包含监听就绪状态和空闲后唤醒逻辑，使用 macOS 文件锁。Windows 请使用根目录的 [native.py](native.py)，两端共用 [mxswitch.py](mxswitch.py)。空闲 8 秒后暂停主动查询。长时间空闲后若鼠标未跟随，可短按鼠标实体键同步。
 
 [上游 mxswitch](https://github.com/marcocosta97/mxswitch) 的 MIT 许可已保留在 `mxswitch.py` 内。
