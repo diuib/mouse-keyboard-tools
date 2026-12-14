@@ -149,7 +149,7 @@ if __name__ == "__main__":
         time.sleep(2)
         report = command("status")
         assert "运行中" in report
-        assert "当前目录的键鼠联动脚本 1.7.7" in report
+        assert "当前目录的键鼠联动脚本 1.7.8" in report
         assert "鼠标增强已启用" in report
         assert "等待 K855" in report
         assert "运行中" in command()

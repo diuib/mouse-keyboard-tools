@@ -18,7 +18,7 @@ LOCAL = 2 if MAC else 1
 K855, M590 = 0xB372, 0xB01B
 ACTIVE_PERIOD = 5.0
 IDLE_SECONDS = 8
-VERSION = "1.7.7"
+VERSION = "1.7.8"
 
 
 def say(text):
@@ -39,15 +39,73 @@ def prepare():
         raise SystemExit("Windows or macOS only.")
 
 
+class MouseCache:
+    """Keep only descriptors between switches. Never retain a handle or channel."""
+
+    def __init__(self):
+        self.generation = None  # No snapshots without Windows HID notifications.
+        self.snapshot = None
+        self.route = None
+
+    def changed(self):
+        self.generation = object()
+
+    def recent(self):
+        if self.snapshot and self.snapshot[0] is self.generation:
+            return self.snapshot[1]
+        return None
+
+
+mouse_cache = MouseCache()
+
+
 def interfaces(pid):
-    return [info for info in mx.enumerate_interfaces() if info["product_id"] == pid]
+    generation = mouse_cache.generation
+    devices = list(mx.enumerate_interfaces())
+    if pid == K855 and generation is not None:
+        # An arrival during enumeration invalidates even this in-flight scan.
+        mouse_cache.snapshot = (generation, [e for e in devices if e["product_id"] == M590])
+    return [info for info in devices if info["product_id"] == pid]
+
+
+def check_unique(entries):
+    if len({mx.interface_identity(e) for e in entries}) > 1:
+        raise OSError("检测到多台同型号设备，请只保留一台连接。")
 
 
 @contextmanager
-def connected(pid):
-    entries = interfaces(pid)
-    if len({mx.interface_identity(e) for e in entries}) > 1:
-        raise OSError("检测到多台同型号设备，请只保留一台连接。")
+def mouse_connection():
+    # A K855 scan may already have found this mouse. Consume it only once.
+    entries = mouse_cache.recent() or interfaces(M590)
+    mouse_cache.snapshot = None
+    route = mouse_cache.route
+    mouse_cache.route = None
+    if route:
+        info, report, idx = route
+        check_unique(entries)
+        if info in entries:
+            with ExitStack() as stack:
+                try:
+                    dev = mx.Device(info)
+                    stack.callback(dev.close)
+                    hosts = mx.host_info(dev, 255, report, idx)
+                except OSError:
+                    hosts = None
+                if hosts in ((2, 0), (2, 1)):
+                    # Keep the write outside the retry handler.
+                    mouse_cache.route = route
+                    yield (dev, 255, report, idx), hosts, True
+                    return
+            entries = None  # Stale descriptor or feature. Discover again.
+    with connected(M590, entries) as (mouse, hosts):
+        yield mouse, hosts, False
+
+
+@contextmanager
+def connected(pid, entries=None):
+    if entries is None:
+        entries = interfaces(pid)
+    check_unique(entries)
     for info in entries * 2:
         try:
             raw = mx.Device(info)
@@ -69,6 +127,8 @@ def connected(pid):
                 except OSError:
                     idx = 0
             if idx:
+                if pid == M590 and not MAC and hosts == (2, LOCAL - 1):
+                    mouse_cache.route = (info, report, idx)
                 yield (dev, 255, report, idx), hosts
                 return
         finally:
@@ -165,10 +225,11 @@ def target(frame, keys, change, here):
 def move_mouse(dest, preview=False):
     if dest != 3 - LOCAL:
         return False
+    started = time.monotonic()
     for delay in (0, 0.18):
         if delay:
             pause(delay)
-        with connected(M590) as (mouse, hosts):
+        with mouse_connection() as (mouse, hosts, reused):
             if not mouse:
                 continue
             if hosts != (2, LOCAL - 1):
@@ -180,7 +241,9 @@ def move_mouse(dest, preview=False):
             # The only host change command in this application goes to the mouse.
             pause()
             mx.set_host(*mouse, dest - 1)
-            say(f"已发送 M590 → {dest}。")
+            elapsed = round((time.monotonic() - started) * 1000)
+            mode = "复用接口" if reused else "完整查询"
+            say(f"已发送 M590 → {dest}。{mode}，本机用时 {elapsed} 毫秒。")
             return True
     say("未读到 M590，未发送切换指令。请唤醒鼠标，必要时用鼠标实体键同步。")
     return False
@@ -229,6 +292,7 @@ def windows_arrival(buttons=None):
 
     @handler_type
     def on_device(handle, context, action, data, length):
+        mouse_cache.changed()
         if action == 0:
             kernel.SetEvent(changed)
         elif action == 1 and buttons:  # HID removal, including a manual switch
@@ -267,6 +331,7 @@ def windows_arrival(buttons=None):
         kernel.CloseHandle(changed)
         raise OSError("无法订阅 Windows 设备连接通知")
 
+    mouse_cache.changed()
     # Try immediately on arrival, with one short fallback if the HID collection
     # is not enumerable yet. The normal disconnected wait stays at 12 seconds.
     timeout = 12000
@@ -284,6 +349,7 @@ def windows_arrival(buttons=None):
         yield wait
     finally:
         api.CM_Unregister_Notification(handle)
+        mouse_cache.generation = None
         kernel.CloseHandle(changed)
 
 

@@ -5,7 +5,7 @@
 | 平台 | 下载 | 源码 |
 | --- | --- | --- |
 | Mac 1.6.1 · Apple 芯片 | [罗技鼠标增强plus+ 安装包](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/logitech-mouse-plus-macos.dmg) | [应用内的 native.py](macos/native.py) |
-| Windows 1.7.7 | [native.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.7/native.py) · [mouse_buttons.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.7/mouse_buttons.py) · [mxswitch.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.7/mxswitch.py) · [CMD 命令清单](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.7/windows-cmd.txt) | [native.py](native.py) · [mouse_buttons.py](mouse_buttons.py) · [mxswitch.py](mxswitch.py) |
+| Windows 1.7.8 | [native.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.8/native.py) · [mouse_buttons.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.8/mouse_buttons.py) · [mxswitch.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.8/mxswitch.py) · [CMD 命令清单](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.8/windows-cmd.txt) | [native.py](native.py) · [mouse_buttons.py](mouse_buttons.py) · [mxswitch.py](mxswitch.py) |
 
 ## Mac
 
@@ -21,9 +21,9 @@
 python native.py auto
 ```
 
-**升级到 1.7.7**　先在原目录执行 `python native.py stop`，等程序退出后再覆盖文件。
+**升级到 1.7.8**　先在原目录执行 `python native.py stop`，等程序退出后再覆盖文件。
 
-- 从 1.7.6 升级只需替换 `native.py`，保留原有的 `mouse_buttons.py` 和 `mxswitch.py`。
+- 从 1.7.6 或 1.7.7 升级只需替换 `native.py`，保留原有的 `mouse_buttons.py` 和 `mxswitch.py`。
 - 从 1.7.5 或更早版本升级，请同时更新 `native.py` 和 `mouse_buttons.py`。
 
 然后依次运行以下两条命令。原有自启设置会保留。
@@ -68,6 +68,10 @@ python native.py status
 若键盘 Win+Ctrl+左右方向键可以往返，但鼠标仍不能，运行 `python native.py stop`，然后在原目录执行 `python native.py --foreground`。分别按住后侧键和前侧键约 1 秒，查看「原生」或「模拟」和收到的按压时长。若实际按住 1 秒，程序却只收到几十毫秒的点击，就无法从这对事件还原长按。可以临时退出改键软件后对照。出现「Windows 接收 6/6 个按键事件」说明快捷键序列已提交，仍需观察桌面是否切换。前台诊断结束后按 Ctrl+C，再运行 `python native.py`。
 
 ## 版本说明
+
+Windows 1.7.8 减少按②切到 Mac 时的等待。首次切换会查询 M590 的切换功能。之后在同一进程里，接口匹配时省去这次查询，仍会实时核对鼠标频道。若监听键盘时已找到鼠标且设备列表未变化，也会省去重复扫描。缓存只放在内存中，不保持鼠标连接，不增加定时查询。设备变化时重新核对接口，读取失败时重新探测，切换指令只发送一次。
+
+如需对比耗时，停止后台后运行 `python native.py --foreground`，在同一个窗口连续往返两次。查看「完整查询」和「复用接口」后的毫秒数。计时从 Windows 开始处理鼠标切换到写入指令返回，不含 Mac 蓝牙重连和光标恢复。按 Ctrl+C 结束后运行 `python native.py` 恢复后台。
 
 Windows 1.7.7 优化快速切回 Mac 时的鼠标跟随。重连时只为②启用通知，初始化期间也会处理有效的切换事件。收到设备到达通知后立即尝试连接。鼠标增强模块仍为 1.7.6，按键和省电设置不变。
 

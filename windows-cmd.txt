@@ -1,15 +1,15 @@
-﻿罗技鼠标增强plus+ · Windows 11 · 1.7.7
+﻿罗技鼠标增强plus+ · Windows 11 · 1.7.8
 
 需要 Python 3.9 或更高版本。在脚本所在文件夹打开 CMD 执行命令。
 
 原目录升级
 1. 在原目录停止旧程序，等它退出。
    python native.py stop
-2. 从 1.7.6 升级只需替换 native.py，保留原来的 mouse_buttons.py 和 mxswitch.py。
+2. 从 1.7.6 或 1.7.7 升级只需替换 native.py，保留原来的 mouse_buttons.py 和 mxswitch.py。
    从 1.7.5 或更早版本升级，请同时更新 native.py 和 mouse_buttons.py。
 3. 在原目录重新启动。原来的自启设置继续有效。
    python native.py
-4. 检查当前目录的联动脚本为 1.7.7，鼠标增强模块仍为 1.7.6。确认输出包含「鼠标增强已启用」。
+4. 检查当前目录的联动脚本为 1.7.8，鼠标增强模块仍为 1.7.6。确认输出包含「鼠标增强已启用」。
    python native.py status
 
 首次使用或更换文件夹
@@ -35,6 +35,9 @@ Ctrl+W 由应用决定关闭窗口还是标签页。浏览器标签栏仍保留�
 建议先用空白标签页和两个虚拟桌面试用。可在 mouse_buttons.py 顶部修改 SIDE_HOLD_MS、MIDDLE_HOLD_MS 和 DOUBLE_MS，重启生效。
 
 快速切换电脑
+首次联动会查询 M590 的切换功能。之后接口匹配时复用查询结果，仍实时核对频道。无需修改设置。
+如需查看本机耗时，停止后台后运行 python native.py --foreground，在同一进程中往返两次。
+比较「完整查询」和「复用接口」后的毫秒数，不含 Mac 重连时间。按 Ctrl+C 退出，再运行 python native.py。
 按②切到 Mac 时，程序会处理初始化期间收到的有效切换通知。若键盘尚未连接就再次切走，程序无法根据断线判断去向。
 若键鼠错位，按一下 M590 实体切换键同步。切到手机时鼠标仍留在原处。
 
