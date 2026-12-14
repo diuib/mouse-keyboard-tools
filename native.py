@@ -6,7 +6,7 @@ import math
 import signal
 import sys
 import time
-from contextlib import ExitStack, contextmanager, nullcontext
+from contextlib import ExitStack, contextmanager
 
 try:
     import mxswitch as mx
@@ -18,6 +18,7 @@ LOCAL = 2 if MAC else 1
 K855, M590 = 0xB372, 0xB01B
 ACTIVE_PERIOD = 5.0
 IDLE_SECONDS = 8
+VERSION = "1.7.7"
 
 
 def say(text):
@@ -49,7 +50,8 @@ def connected(pid):
         raise OSError("检测到多台同型号设备，请只保留一台连接。")
     for info in entries * 2:
         try:
-            dev = mx.Device(info)
+            raw = mx.Device(info)
+            dev = KeyboardSetup(raw) if pid == K855 else raw
         except OSError:
             continue
         try:
@@ -70,7 +72,7 @@ def connected(pid):
                 yield (dev, 255, report, idx), hosts
                 return
         finally:
-            dev.close()
+            raw.close()
     yield None, None
 
 
@@ -84,26 +86,63 @@ def reporting(dev, idx, cid, enabled=None):
     return bool(r[9] & 1)
 
 
-@contextmanager
-def listen_keys(dev):
-    idx = mx.resolve_feature(dev, mx.LONG, 255, 0x1B04)
-    if not idx:
-        raise OSError("无法读取 K855 的按键功能。")
-    changed = []
-    try:
-        for cid in (0xD1, 0xD2, 0xD3):
-            if not reporting(dev, idx, cid):
-                changed.append(cid)
-                reporting(dev, idx, cid, True)
-                if not reporting(dev, idx, cid):
-                    raise OSError("K855 未启用切换键上报。")
-        yield idx
-    finally:
-        for cid in changed:
-            try:
-                reporting(dev, idx, cid, False)
-            except OSError:
-                pass  # Bluetooth handle has already disconnected on a host change.
+class EarlySwitch(Exception):
+    """A validated channel notification interrupted a setup request."""
+
+
+class KeyboardSetup:
+    """Observe unsolicited K855 frames before mx.request filters its replies."""
+
+    def __init__(self, raw):
+        self.raw = raw
+        self.write = raw.write
+        self.change = self.keys = None
+        self.pending = []
+
+    def read(self, timeout_ms):
+        frame = self.raw.read(timeout_ms)
+        if len(frame) >= 7 and frame[3] in (0, 0x20):
+            # Feature indices are per device. Validate early frames only once
+            # the channel and the corresponding feature have been confirmed.
+            if (frame[3] == 0 and not self.change) or (frame[3] == 0x20 and not self.keys):
+                self.pending.append(frame)
+            else:
+                self.check(frame)
+        return frame
+
+    def check(self, frame):
+        dest = target(frame, self.keys, self.change, LOCAL)
+        if dest is not None and dest != LOCAL:
+            raise EarlySwitch(dest)
+
+    def arm(self, change, cleanup):
+        self.change = change
+        for frame in self.pending:
+            if frame[3] == 0:
+                self.check(frame)
+        self.keys = mx.resolve_feature(self, mx.LONG, 255, 0x1B04)
+        if not self.keys:
+            raise OSError("无法读取 K855 的按键功能。")
+        for frame in self.pending:
+            if frame[3] == 0x20:
+                self.check(frame)
+        self.pending.clear()
+
+        # On Windows only channel 2 moves the mouse. Never remap the keys.
+        self.cid = 0xD0 + (3 - LOCAL)
+        if not reporting(self, self.keys, self.cid):
+            cleanup.callback(self.restore)
+            reporting(self, self.keys, self.cid, True)
+            if not reporting(self, self.keys, self.cid):
+                raise OSError("K855 未启用切换键上报。")
+        return self.keys
+
+    def restore(self):
+        try:
+            self.raw.next_sw_id = self.next_sw_id
+            reporting(self.raw, self.keys, self.cid, False)
+        except OSError:
+            pass  # The keyboard has usually disconnected already.
 
 
 def target(frame, keys, change, here):
@@ -228,14 +267,18 @@ def windows_arrival(buttons=None):
         kernel.CloseHandle(changed)
         raise OSError("无法订阅 Windows 设备连接通知")
 
+    # Try immediately on arrival, with one short fallback if the HID collection
+    # is not enumerable yet. The normal disconnected wait stays at 12 seconds.
+    timeout = 12000
+
     def wait():
-        result = kernel.WaitForMultipleObjects(2, handles, False, 12000)
+        nonlocal timeout
+        result = kernel.WaitForMultipleObjects(2, handles, False, timeout)
         if result == 0:
             raise StopRequested
-        if result == 1:
-            pause(0.12)
-        elif result != 258:
+        if result not in (1, 258):
             raise ct.WinError(ct.get_last_error())
+        timeout = 120 if result == 1 else 12000
 
     try:
         yield wait
@@ -343,14 +386,18 @@ def watch(dev, change, keys, preview, idle, period, stats, buttons=None):
         channel = target(frame, keys, change, LOCAL)
         if channel is None or channel == LOCAL:
             continue
-        if buttons:
-            buttons.reset()
-        say(f"原生按键 {channel}")
-        if channel == 3:
-            say("手机频道，鼠标留在原处。")
-        else:
-            move_mouse(channel, preview)
-        return channel
+        return follow(channel, preview, buttons)
+
+
+def follow(channel, preview, buttons):
+    if buttons:
+        buttons.reset()
+    say(f"原生按键 {channel}")
+    if channel == 3:
+        say("手机频道，鼠标留在原处。")
+    else:
+        move_mouse(channel, preview)
+    return channel
 
 
 def session(preview, idle, period, buttons=None):
@@ -360,13 +407,20 @@ def session(preview, idle, period, buttons=None):
         dev, _, report, change = args
         if report != mx.LONG:
             raise OSError("K855 缺少长报文接口")
-        marker = windows_keyboard_ready() if sys.platform == "win32" else nullcontext()
-        with listen_keys(dev) as keys, marker:
+        with ExitStack() as cleanup:
+            try:
+                keys = dev.arm(change, cleanup)
+            except EarlySwitch as switch:
+                pause()  # Respect stop even if it arrived during a setup read.
+                say("初始化期间收到切换通知。")
+                return follow(switch.args[0], preview, buttons)
+            if sys.platform == "win32":
+                cleanup.enter_context(windows_keyboard_ready())
             say(f"READY  K855 在 {LOCAL}。原生键① Windows、② Mac、③手机。Ctrl+C 退出。")
             stats = [0]
             started = time.monotonic()
             try:
-                return watch(dev, change, keys, preview, idle, period, stats, buttons)
+                return watch(dev.raw, change, keys, preview, idle, period, stats, buttons)
             finally:
                 say(
                     f"本次监听 {time.monotonic() - started:.0f} 秒，保活查询 {stats[0]} 次。"
@@ -478,6 +532,8 @@ def windows_command(action, options):
     import os
     import subprocess
 
+    if action == "status":
+        say(f"当前目录的键鼠联动脚本 {VERSION}")
     state = windows_state(stop=action == "stop")
     if action == "status" or (action == "stop" and state == "未运行"):
         if action == "status" and state == "运行中":
@@ -599,10 +655,10 @@ def main():
     idle = idle_meter()
     if preview:
         say("预览模式，不切鼠标。")
-    say(f"原生省电联动 · 使用中每 {period:g} 秒查询一次，空闲 {IDLE_SECONDS} 秒暂停。")
+    say(f"原生省电联动 {VERSION} · 使用中每 {period:g} 秒查询一次，空闲 {IDLE_SECONDS} 秒暂停。")
     say("等待 K855 …")
     last = None
-    backoff = 1
+    backoff = 0.12
     try:
         with ExitStack() as stack:
             buttons = None
@@ -627,13 +683,13 @@ def main():
                 try:
                     pause()
                     while not interfaces(K855):
-                        backoff = 1
+                        backoff = 0.12
                         wait()
                     dest = session(preview, idle, period, buttons)
                     if dest and "--one" in sys.argv:
                         return
                     say("等待 K855 返回 …")
-                    backoff = 1
+                    backoff = 0.12
                     last = None
                     pause(0.6)
                 except OSError as exc:
@@ -641,7 +697,7 @@ def main():
                         say(f"{exc}，等待重连。")
                         last = str(exc)
                     pause(backoff)
-                    backoff = min(15, backoff * 2)
+                    backoff = min(15, max(1, backoff * 2))
     except (KeyboardInterrupt, StopRequested):
         say("已停止原生联动。")
 

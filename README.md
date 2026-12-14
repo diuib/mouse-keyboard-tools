@@ -4,8 +4,8 @@
 
 | 平台 | 下载 | 源码 |
 | --- | --- | --- |
-| Mac · Apple 芯片 | [罗技鼠标增强plus+ 安装包](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/logitech-mouse-plus-macos.dmg) | [应用内的 native.py](macos/native.py) |
-| Windows 1.7.6 | [native.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.6/native.py) · [mouse_buttons.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.6/mouse_buttons.py) · [mxswitch.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.6/mxswitch.py) · [CMD 命令清单](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.6/windows-cmd.txt) | [native.py](native.py) · [mouse_buttons.py](mouse_buttons.py) · [mxswitch.py](mxswitch.py) |
+| Mac 1.6.1 · Apple 芯片 | [罗技鼠标增强plus+ 安装包](https://github.com/diuib/mouse-keyboard-tools/releases/latest/download/logitech-mouse-plus-macos.dmg) | [应用内的 native.py](macos/native.py) |
+| Windows 1.7.7 | [native.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.7/native.py) · [mouse_buttons.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.7/mouse_buttons.py) · [mxswitch.py](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.7/mxswitch.py) · [CMD 命令清单](https://github.com/diuib/mouse-keyboard-tools/releases/download/v1.7.7/windows-cmd.txt) | [native.py](native.py) · [mouse_buttons.py](mouse_buttons.py) · [mxswitch.py](mxswitch.py) |
 
 ## Mac
 
@@ -21,10 +21,10 @@
 python native.py auto
 ```
 
-**升级到 1.7.6**　先在原目录执行 `python native.py stop`，等程序退出后再覆盖文件。
+**升级到 1.7.7**　先在原目录执行 `python native.py stop`，等程序退出后再覆盖文件。
 
-- 从 1.7.1 至 1.7.5 升级只需替换 `mouse_buttons.py`。
-- 从 1.7.0 或更早版本升级，请同时更新 `native.py` 和 `mouse_buttons.py`。
+- 从 1.7.6 升级只需替换 `native.py`，保留原有的 `mouse_buttons.py` 和 `mxswitch.py`。
+- 从 1.7.5 或更早版本升级，请同时更新 `native.py` 和 `mouse_buttons.py`。
 
 然后依次运行以下两条命令。原有自启设置会保留。
 
@@ -33,7 +33,7 @@ python native.py
 python native.py status
 ```
 
-确认输出中有「鼠标增强已启用」。如果仍显示「未检测到鼠标增强」，请确认脚本文件名没有被浏览器加上 `(1)` 或 `.txt`。单独重复运行 `auto` 不会替换正在运行的旧进程。
+`status` 显示当前目录的脚本版本。确认输出中有「鼠标增强已启用」。如果仍显示「未检测到鼠标增强」，请确认脚本文件名没有被浏览器加上 `(1)` 或 `.txt`。单独重复运行 `auto` 不会替换正在运行的旧进程。
 
 | 操作 | 命令 |
 | --- | --- |
@@ -68,6 +68,10 @@ python native.py status
 若键盘 Win+Ctrl+左右方向键可以往返，但鼠标仍不能，运行 `python native.py stop`，然后在原目录执行 `python native.py --foreground`。分别按住后侧键和前侧键约 1 秒，查看「原生」或「模拟」和收到的按压时长。若实际按住 1 秒，程序却只收到几十毫秒的点击，就无法从这对事件还原长按。可以临时退出改键软件后对照。出现「Windows 接收 6/6 个按键事件」说明快捷键序列已提交，仍需观察桌面是否切换。前台诊断结束后按 Ctrl+C，再运行 `python native.py`。
 
 ## 版本说明
+
+Windows 1.7.7 优化快速切回 Mac 时的鼠标跟随。重连时只为②启用通知，初始化期间也会处理有效的切换事件。收到设备到达通知后立即尝试连接。鼠标增强模块仍为 1.7.6，按键和省电设置不变。
+
+若连按①②时键盘还没连上或尚未发出频道通知，两台电脑都可能无法识别去向。为避免误切手机，程序不会因断线自动切鼠标。快速折返时可等键盘能输入后再切，已经错位时按一下 M590 实体切换键即可同步。
 
 Mac 1.6.1 优化了切回 Mac 后立即按①的联动。连接时只配置①的通知，初始化期间收到的切换通知会在确认设备和频道后处理。②和③保留原生行为。键盘尚未连上 Mac 或未发出通知时，程序无法判断目标频道，仍不会根据断线猜测切换。日常保活频率不变。
 
